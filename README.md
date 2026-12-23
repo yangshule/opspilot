@@ -4,6 +4,24 @@ OpsPilot 是一款基于 **Go 底层安全底座 + Python 智能推演大脑 + V
 
 ---
 
+## 界面演示
+
+以下截图均在本地演示模式下实机截取（不含真实凭据与内网主机地址）：
+
+| 综合态势大盘 | 安全画像与 SOC 审计 |
+| :---: | :---: |
+| ![综合态势大盘](./docs/screenshots/dashboard.png) | ![安全画像与 SOC 审计](./docs/screenshots/security.png) |
+
+| AI SRE Copilot（成对自愈与回滚卡片） | 多智能体推演工作台（LangGraph 7 节点） |
+| :---: | :---: |
+| ![AI SRE Copilot](./docs/screenshots/copilot.png) | ![多智能体推演工作台](./docs/screenshots/workflow.png) |
+
+| 人机协同审批中心（双人会签与爆炸半径） | 受控交互终端（信用分熔断与 AST 拦截） |
+| :---: | :---: |
+| ![人机协同审批中心](./docs/screenshots/approvals.png) | ![受控交互终端](./docs/screenshots/terminal.png) |
+
+---
+
 ## 核心模块与技术栈
 
 | 架构层级 | 技术栈 | 核心职责 |

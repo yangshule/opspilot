@@ -8,6 +8,7 @@ OpsPilot 是一款采用 **Go 安全审计与沙箱底座 + Python LangGraph 智
 d:\ai运维/
 ├── .rule-anchor/                  # rule-anchor 治理锚点 (config/RULES/PLAN/ARCHITECTURE)
 ├── .github/workflows/             # CI/CD 流水线 (ci-pipeline.yml)
+├── docs/screenshots/              # README 演示截图 (6 张核心界面)
 ├── proto/                         # 跨语言契约 (ops_service.proto)
 ├── go-core/                       # Go 1.22+ 安全守护进程与内核包
 │   ├── Dockerfile                 # 多阶段构建镜像 (ops-daemon :50051)
@@ -60,7 +61,7 @@ d:\ai运维/
   - 观测感知：`dashboard`、`hosts`、`services`、`logs`
   - 智能诊断：`copilot`、`workflow`
   - 知识演练：`runbooks`、`chaos`
-  - 安全执行：`approvals`、`security`、`terminal`
+  - 安全执行：`approvals`（含 `blast_radius` 空值保护）、`security`、`terminal`
 - **云原生治理与混沌靶场 (`k8s/`, `docker/`, `prometheus/`)**：`k8s/operator/` 实现 `AIOpsRemediation` CRD 调和循环与防风暴/熔断/幂等保护；`k8s/federation/` 实现多集群法定人数防脑裂与金丝雀回切；`docker/chaos-scenarios/` 提供 5 大标准故障注入与验证脚本（支持 `OPSPILOT_CHAOS_MODE=local` 强制切换为确定性本地仿真模式，用于 CI 单测）。
 
 ## Constraints & Key Technical Decisions

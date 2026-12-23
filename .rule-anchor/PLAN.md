@@ -17,3 +17,4 @@
 - [ ] 对齐 `proto/ops_service.proto` 与 `ops-daemon` / `agent/client.py` 的 gRPC/HTTP 契约说明
 - [ ] 完善前端跨视图联动（大盘->Copilot、日志->SOP、Copilot->SOP、SOP->终端），收敛 `py-brain/web/static/`
 - [ ] 运行全量回归（`go test -race ./...`、`pytest py-brain/tests`、`frontend` 构建与 Zero-Emoji）
+- [x] 新增 README 实机演示截图 (`docs/screenshots/`) 并修复 `approvals/index.vue` 中 `blast_radius` 空值保护

@@ -36,8 +36,8 @@
             <span 
               v-if="t.blast_radius" 
               class="blast-badge"
-              :class="`blast-${t.blast_radius.level.toLowerCase()}`"
-              :title="`评分: ${t.blast_radius.score} | 影响组件: ${t.blast_radius.affected_components.join(', ')}`"
+              :class="t.blast_radius.level ? `blast-${t.blast_radius.level.toLowerCase()}` : ''"
+              :title="`评分: ${t.blast_radius.score ?? 0} | 影响组件: ${(t.blast_radius.affected_components || []).join(', ') || t.service_name}`"
             >
               爆炸半径: {{ t.blast_radius.level }} ({{ t.blast_radius.score }}分)
             </span>
