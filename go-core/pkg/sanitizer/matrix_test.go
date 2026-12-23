@@ -290,8 +290,8 @@ func TestSanitizerMatrix(t *testing.T) {
 		_, _ = s.Sanitize(sess, maliciousInput)
 
 		duration := time.Since(start)
-		if duration > 1*time.Second {
-			t.Errorf("Performance test took too long: %v (expected < 1s)", duration)
+		if duration > sanitizerPerfBudget {
+			t.Errorf("Performance test took too long: %v (expected < %v)", duration, sanitizerPerfBudget)
 		}
 	})
 }

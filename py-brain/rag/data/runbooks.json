@@ -43,6 +43,51 @@
     "risk_warnings": []
   },
   {
+    "id": "RB-002",
+    "title": "Nginx 配置文件语法错误与服务重载失败 SOP",
+    "keywords": [
+      "nginx",
+      "syntax error",
+      "ServiceReloadFailure",
+      "configuration file",
+      "nginx.conf",
+      "unexpected",
+      "reload",
+      "配置语法错误"
+    ],
+    "target_component": "Nginx",
+    "symptoms": "Nginx 服务重载失败 (ServiceReloadFailure)，日志报 nginx: [emerg] syntax error 或 unexpected token，configuration file test failed。",
+    "diagnostic_steps": [
+      "执行 nginx -t 校验配置文件语法与具体报错行号",
+      "对比最近一次变更的 nginx.conf 与上一稳定版本备份差异",
+      "检查 nginx 错误日志确认是否存在 emerg 级别配置指令异常"
+    ],
+    "standard_remediation": {
+      "command": "cp /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf && nginx -t && nginx -s reload",
+      "description": "恢复上一个稳定配置快照，校验语法通过后执行无损热重载",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": "nginx -t"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "ServiceReloadFailure",
+      "emerg"
+    ],
+    "code_chunks": [
+      "```bash\n# 校验 Nginx 配置语法并查看错误行\nnginx -t\n# 语法确认无误后执行热重载\nnginx -s reload\n```"
+    ],
+    "risk_warnings": []
+  },
+  {
     "id": "RB-003",
     "title": "磁盘分区打满与 IO 饱和排查 SOP",
     "keywords": [

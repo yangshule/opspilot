@@ -13,7 +13,7 @@
 - [x] 重构 Vue 3 + 1Panel 前端侧边栏为【观测感知】【智能诊断】【知识演练】【安全执行】4 分组共 11 个视图 (`frontend/`)
 
 ## Phase 2: Governance, Contract Alignment & Hardening
-- [ ] 对齐 CI (`.github/workflows/ci-pipeline.yml`)：补 `./pkg/guardrail/...` 测试及 Dockerfile 目标
+- [x] 对齐 CI (`.github/workflows/ci-pipeline.yml`)：补 `./pkg/guardrail/...` 测试及 Dockerfile 目标
 - [ ] 对齐 `proto/ops_service.proto` 与 `ops-daemon` / `agent/client.py` 的 gRPC/HTTP 契约说明
 - [ ] 完善前端跨视图联动（大盘->Copilot、日志->SOP、Copilot->SOP、SOP->终端），收敛 `py-brain/web/static/`
 - [ ] 运行全量回归（`go test -race ./...`、`pytest py-brain/tests`、`frontend` 构建与 Zero-Emoji）

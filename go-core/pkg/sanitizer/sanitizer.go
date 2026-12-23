@@ -37,6 +37,13 @@ func newSessionVault(ttl time.Duration) *SessionVault {
 
 // isExpired 判断当前会话是否已经过期
 func (v *SessionVault) isExpired() bool {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.isExpiredLocked()
+}
+
+// isExpiredLocked 需在持有 v.mu 读锁或写锁时调用
+func (v *SessionVault) isExpiredLocked() bool {
 	if v.ttl <= 0 {
 		return false // ttl <= 0 表示永不过期
 	}
@@ -140,7 +147,9 @@ func (s *Sanitizer) SetSessionTTL(sessionID string, ttl time.Duration) {
 	defer s.mu.Unlock()
 	vault, exists := s.sessions[sessionID]
 	if exists {
+		vault.mu.Lock()
 		vault.ttl = ttl
+		vault.mu.Unlock()
 	} else {
 		vault = newSessionVault(ttl)
 		s.sessions[sessionID] = vault
@@ -153,17 +162,22 @@ func (s *Sanitizer) getOrCreateVault(sessionID string) *SessionVault {
 	defer s.mu.Unlock()
 
 	vault, exists := s.sessions[sessionID]
-	if exists && vault.isExpired() {
-		delete(s.sessions, sessionID)
-		exists = false
+	if exists {
+		vault.mu.Lock()
+		if vault.isExpiredLocked() {
+			vault.mu.Unlock()
+			delete(s.sessions, sessionID)
+			exists = false
+		} else {
+			// 每次命中会话，刷新最后访问时间，延长其在内存中的有效期 (滑动窗口)
+			vault.lastAccess = time.Now()
+			vault.mu.Unlock()
+		}
 	}
 
 	if !exists {
 		vault = newSessionVault(s.defaultTTL)
 		s.sessions[sessionID] = vault
-	} else {
-		// 每次命中会话，刷新最后访问时间，延长其在内存中的有效期 (滑动窗口)
-		vault.lastAccess = time.Now()
 	}
 	return vault
 }

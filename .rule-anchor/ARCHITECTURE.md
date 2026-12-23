@@ -10,9 +10,11 @@ d:\ai运维/
 ├── .github/workflows/             # CI/CD 流水线 (ci-pipeline.yml)
 ├── proto/                         # 跨语言契约 (ops_service.proto)
 ├── go-core/                       # Go 1.22+ 安全守护进程与内核包
+│   ├── Dockerfile                 # 多阶段构建镜像 (ops-daemon :50051)
 │   ├── cmd/ops-daemon/main.go     # :50051 HTTP JSON 守护服务入口
 │   └── pkg/{guardrail,sandbox,sanitizer}/  # AST 审计、沙箱执行、会话级脱敏
 ├── py-brain/                      # Python 3.11+ 智能体推演与 Web 服务
+│   ├── Dockerfile                 # Python Web/Agent 运行镜像 (:8888)
 │   ├── agent/
 │   │   ├── {client,llm_client,models}.py
 │   │   ├── auth/                  # Module 16: JWT + 四级 RBAC 鉴权

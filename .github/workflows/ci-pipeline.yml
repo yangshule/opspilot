@@ -41,10 +41,14 @@ jobs:
       - name: Run Go AST & Sanitizer Security Tests
         run: |
           cd go-core
+          go test -v -race ./pkg/guardrail/...
           go test -v -race -coverprofile=coverage.out ./pkg/sanitizer/...
-          go test -v ./pkg/sandbox/...
+          go test -v -race ./pkg/sandbox/...
+          go build -o bin/ops-daemon ./cmd/ops-daemon
 
       - name: Run Python LangGraph State Machine Tests
+        env:
+          LLM_API_KEY: ""
         run: |
           cd py-brain
           pip install -r requirements.txt
