@@ -88,6 +88,8 @@ class ServiceRuntimeManager:
 
     def _check_docker_available(self) -> bool:
         """安全探测宿主机 Docker 守护进程是否连通"""
+        if os.environ.get("OPSPILOT_CHAOS_MODE", "").lower() in ("local", "sim", "simulation"):
+            return False
         try:
             res = subprocess.run(
                 ["docker", "info"],

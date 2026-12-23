@@ -49,6 +49,7 @@ jobs:
       - name: Run Python LangGraph State Machine Tests
         env:
           LLM_API_KEY: ""
+          OPSPILOT_CHAOS_MODE: "local"
         run: |
           cd py-brain
           pip install -r requirements.txt

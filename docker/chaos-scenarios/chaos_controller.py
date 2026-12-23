@@ -73,6 +73,8 @@ class ChaosRangeController:
 
     def _check_docker(self) -> bool:
         """检查宿主机 Docker 是否可用"""
+        if os.environ.get("OPSPILOT_CHAOS_MODE", "").lower() in ("local", "sim", "simulation"):
+            return False
         try:
             res = subprocess.run(["docker", "info"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
             return res.returncode == 0

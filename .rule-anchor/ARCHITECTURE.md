@@ -53,7 +53,7 @@ d:\ai运维/
 ```
 
 ## Module Responsibilities
-- **跨语言契约与 Go 内核 (`proto/`, `go-core/`)**：`proto/ops_service.proto` 定义 `OpsSecurityService` 接口；`go-core/cmd/ops-daemon/main.go` 当前在 `:50051` 暴露 HTTP JSON 端点（`POST /api/v1/execute`、`POST /api/v1/sanitize`、`POST /api/v1/desanitize`、`GET /healthz`）。`pkg/guardrail` 基于 `mvdan.cc/sh/v3` 执行 Shell AST 审计；`pkg/sanitizer` 提供会话级可逆脱敏与还原；`pkg/sandbox` 负责命令安全沙箱与 Dry-run 预演。
+- **跨语言契约与 Go 内核 (`proto/`, `go-core/`)**：`proto/ops_service.proto` 定义 `OpsSecurityService` 接口；`go-core/cmd/ops-daemon/main.go` 当前在 `:50051` 暴露 HTTP JSON 端点（`POST /api/v1/execute`、`POST /api/v1/sanitize`、`POST /api/v1/desanitize`、`GET /healthz`）。`pkg/guardrail` 基于 `mvdan.cc/sh/v3` 执行 Shell AST 审计；`pkg/sanitizer` 提供会话级可逆脱敏与还原（`SessionVault.lastAccess`/`ttl` 受 `vault.mu` 保护，性能单测通过 `race_enabled_test.go`/`race_disabled_test.go` 区分 `-race` 与非 race 预算）；`pkg/sandbox` 负责命令安全沙箱与 Dry-run 预演。
 - **智能体核心与业务模块 (`py-brain/agent/`)**：`workflows/diagnostics.py` 编排 LangGraph 多 Agent 诊断状态机（含并行收集、仲裁、规划、审批门禁、回滚与两阶段自适应重规划）；`hosts/` 通过 Paramiko 管理真实 Linux 主机 SSH 接入与遥测；`auth/`、`terminal/`、`security/`、`approval/`、`logging/`、`services/` 分别承载 RBAC、受控终端、信用分画像、爆炸半径/双人会签/破窗、Drain 日志流与 DAG 微服务治理。
 - **知识检索、评测与微调 (`py-brain/{rag,benchmark,finetune}/`)**：`rag/runbook_retriever.py` 维护 `rag/data/runbooks.json` 并支持混合检索、手动增删改与 JSON/Markdown 批量导入；`benchmark/` 配合 `docker/chaos-scenarios/` 执行双轨断言评测；`finetune/` 支持 Alpaca/ShareGPT/OpenAI_JSONL 数据导出、CoT 安全权重蒸馏与离线受限解码推理。
 - **前端视图分组 (`frontend/src/views/`，与 `Sidebar.vue` 一致)**：
@@ -61,7 +61,7 @@ d:\ai运维/
   - 智能诊断：`copilot`、`workflow`
   - 知识演练：`runbooks`、`chaos`
   - 安全执行：`approvals`、`security`、`terminal`
-- **云原生治理与混沌靶场 (`k8s/`, `docker/`, `prometheus/`)**：`k8s/operator/` 实现 `AIOpsRemediation` CRD 调和循环与防风暴/熔断/幂等保护；`k8s/federation/` 实现多集群法定人数防脑裂与金丝雀回切；`docker/chaos-scenarios/` 提供 5 大标准故障注入与验证脚本。
+- **云原生治理与混沌靶场 (`k8s/`, `docker/`, `prometheus/`)**：`k8s/operator/` 实现 `AIOpsRemediation` CRD 调和循环与防风暴/熔断/幂等保护；`k8s/federation/` 实现多集群法定人数防脑裂与金丝雀回切；`docker/chaos-scenarios/` 提供 5 大标准故障注入与验证脚本（支持 `OPSPILOT_CHAOS_MODE=local` 强制切换为确定性本地仿真模式，用于 CI 单测）。
 
 ## Constraints & Key Technical Decisions
 - **Shell 安全审计选型（Go 1.22 + `mvdan.cc/sh/v3`）**：放弃容易被变量拼接、引号嵌套与管道逃逸绕过的正则表达式，选用 Go 官方云原生生态与强类型 POSIX AST 解析器，在语法树遍历层面阻断高危破坏命令并输出分级风险结果。
