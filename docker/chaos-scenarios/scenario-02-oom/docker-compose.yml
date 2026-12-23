@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  app-payment:
+    image: python:3.11-alpine
+    container_name: ops-chaos-payment
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./app.py:/app/app.py:ro
+    working_dir: /app
+    command: ["python", "app.py"]
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    restart: "no"

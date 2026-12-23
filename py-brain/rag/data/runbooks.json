@@ -1,0 +1,553 @@
+[
+  {
+    "id": "RB-001",
+    "title": "容器内存耗尽与 OOM-Killer 故障处置 SOP",
+    "keywords": [
+      "OOM",
+      "OutOfMemory",
+      "内存泄漏",
+      "kill process",
+      "ContainerMemoryUsageCritical",
+      "137"
+    ],
+    "target_component": "Memory",
+    "symptoms": "系统内核日志出现 Out of memory，容器进程以退出码 137 终止，Prometheus 内存指标超 90%。",
+    "diagnostic_steps": [
+      "检查 dmesg 或 /var/log/messages 确认 OOM-Killer 触发时间点与被杀进程",
+      "使用 docker stats 或 PromQL 查询内存上涨趋势与增长斜率",
+      "分析应用是否存在未经释放的堆缓存或 Goroutine/线程泄漏"
+    ],
+    "standard_remediation": {
+      "command": "docker restart {service_name}",
+      "description": "重启服务以释放泄漏内存并恢复可用性（临时止损）",
+      "is_dry_run": false,
+      "requires_approval": false,
+      "rollback_command": "docker stop {service_name}"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "137",
+      "OOMKilled"
+    ],
+    "code_chunks": [
+      "```bash\n# 确认被杀容器与内存使用\ndmesg -T | grep -E -i 'oom[-_]killer|killed process'\ndocker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'\n```"
+    ],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-003",
+    "title": "磁盘分区打满与 IO 饱和排查 SOP",
+    "keywords": [
+      "disk",
+      "ENOSPC",
+      "No space left",
+      "磁盘满",
+      "DiskUsageCritical",
+      "iops",
+      "i/o",
+      "饱和"
+    ],
+    "target_component": "Disk",
+    "symptoms": "应用写入失败，报 No space left on device，或节点磁盘 IOPS 达 100%。",
+    "diagnostic_steps": [
+      "执行 df -h 确认打满的挂载点分区",
+      "执行 du -sh 查找占用空间过大的未轮转日志文件",
+      "执行 iostat -xz 1 5 排查产生异常读写突发的进程"
+    ],
+    "standard_remediation": {
+      "command": "docker system prune -f",
+      "description": "清理悬空未使用的容器与临时缓存文件释放磁盘空间",
+      "is_dry_run": false,
+      "requires_approval": false,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "ENOSPC"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-004",
+    "title": "数据库与缓存连接池耗尽与级联超时 SOP",
+    "keywords": [
+      "database",
+      "redis",
+      "connection pool",
+      "timeout",
+      "too many connections",
+      "504",
+      "hikaripool",
+      "connection is not available",
+      "RedisConnectionPoolExhausted",
+      "连接池耗尽"
+    ],
+    "target_component": "Database",
+    "symptoms": "上游网关大面积 504 Gateway Timeout，应用日志报 Cannot get connection from pool 或 HikariPool Connection is not available，或 Redis 连接池打满。",
+    "diagnostic_steps": [
+      "检查数据库当前并发活跃连接数与最大限制",
+      "排查是否存在耗时极长的大事务或慢 SQL 锁表",
+      "检查应用连接池最大等待超时参数设置"
+    ],
+    "standard_remediation": {
+      "command": "docker restart {service_name}",
+      "description": "重启异常应用微服务重置僵死连接池连接",
+      "is_dry_run": false,
+      "requires_approval": false,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "504",
+      "HikariPool",
+      "RedisConnectionPoolExhausted"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-005",
+    "title": "MySQL 主从延迟与主键冲突 (1062) 应急预案",
+    "keywords": [
+      "mysql",
+      "replication",
+      "slave_sql_running",
+      "1062",
+      "duplicate entry",
+      "主键冲突",
+      "主从延迟",
+      "MySQLReplicationLagHigh"
+    ],
+    "target_component": "MySQL",
+    "symptoms": "MySQL 从库 Slave_SQL_Running 为 No，Seconds_Behind_Master 异常飙升，报 Last_Errno: 1062 主键冲突错误。",
+    "diagnostic_steps": [
+      "在从库执行 SHOW SLAVE STATUS\\G 检查 Slave_IO_Running 与 Slave_SQL_Running 状态",
+      "检查 Last_Error 中冲突的表名、主键值与 binlog 偏移位点",
+      "核对主从数据是否被直接在从库手工写入导致冲突"
+    ],
+    "standard_remediation": {
+      "command": "STOP SLAVE; SET GLOBAL sql_slave_skip_counter = 1; START SLAVE;",
+      "description": "在主从数据已人工核实一致的前提下跳过单个冲突事务并恢复复制",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": "STOP SLAVE;"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "1062",
+      "MySQLReplicationLagHigh"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-006",
+    "title": "Nginx 502 Bad Gateway 与上游连接池耗尽 SOP",
+    "keywords": [
+      "nginx",
+      "502",
+      "bad gateway",
+      "connection refused",
+      "上游连接池",
+      "网关错误",
+      "打不进去",
+      "连接占满"
+    ],
+    "target_component": "Gateway",
+    "symptoms": "客户端大面积收到 502 Bad Gateway，Nginx 错误日志报 connect() failed (111: Connection refused) while connecting to upstream。",
+    "diagnostic_steps": [
+      "排查后端 Upstream 服务进程是否健康运行，监听端口是否存活",
+      "检查 Nginx upstream keepalive 连接数配置与后端最大 backlog 队列",
+      "排查后端服务 CPU/Goroutine 是否饱和导致无法建立 TCP 新连接"
+    ],
+    "standard_remediation": {
+      "command": "systemctl restart nginx",
+      "description": "重启网关代理或重启后端阻塞的服务节点",
+      "is_dry_run": false,
+      "requires_approval": false,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "502"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-007",
+    "title": "Kafka 消费组积压与消息堆积应急预案",
+    "keywords": [
+      "kafka",
+      "consumer lag",
+      "消息堆积",
+      "消费积压",
+      "partition",
+      "order-topic",
+      "消费组"
+    ],
+    "target_component": "Kafka",
+    "symptoms": "Kafka 业务 Topic 消费延迟告警，Consumer Lag 超过 50 万条，下游处理速度显著低于生产速率。",
+    "diagnostic_steps": [
+      "执行 kafka-consumer-groups.sh --describe 查询各 Partition 的具体堆积水位",
+      "排查 Consumer 实例是否有频繁发生 Rebalance 或死锁挂起",
+      "检查下游消费端是否遇到数据库慢 SQL 或外部依赖超时阻碍消费推进"
+    ],
+    "standard_remediation": {
+      "command": "kubectl scale deployment {consumer_app} --replicas=8",
+      "description": "横向扩容消费者 Pod 副本数以提升并发消费吞吐能力",
+      "is_dry_run": false,
+      "requires_approval": false,
+      "rollback_command": "kubectl scale deployment {consumer_app} --replicas=2"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "KafkaConsumerLagHigh"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-008",
+    "title": "K8s Pod CrashLoopBackOff 应急手册",
+    "keywords": [
+      "k8s",
+      "pod",
+      "crashloopbackoff",
+      "pod status",
+      "exit code",
+      "restart count"
+    ],
+    "target_component": "Kubernetes",
+    "symptoms": "Kubernetes 工作负载 Pod 持续崩溃重启，状态呈现 CrashLoopBackOff，Restart 计数持续递增。",
+    "diagnostic_steps": [
+      "执行 kubectl describe pod {pod_name} 查阅最近的 Terminated 原因与 Exit Code",
+      "执行 kubectl logs {pod_name} --previous 获取容器崩溃前的最后错误输出",
+      "检查容器挂载的 Secret/ConfigMap 是否存在格式损坏或缺失"
+    ],
+    "standard_remediation": {
+      "command": "kubectl rollout undo deployment/{deployment_name}",
+      "description": "回滚至上一稳定运行版本（防御性止损）",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "CrashLoopBackOff"
+    ],
+    "code_chunks": [
+      "```bash\n# 查看崩溃容器现场及历史日志\nkubectl describe pod -l app={service_name}\nkubectl logs -l app={service_name} --previous --tail=100\n```"
+    ],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-009",
+    "title": "Redis 5.0 集群主从切换 SOP",
+    "keywords": [
+      "redis",
+      "cluster",
+      "failover",
+      "主从切换",
+      "redis 5.0"
+    ],
+    "target_component": "Redis",
+    "symptoms": "Redis 5.0 节点下线，触发集群主从人工切换。",
+    "diagnostic_steps": [
+      "使用已废弃的 redis-trib.rb 脚本检查集群节点状态"
+    ],
+    "standard_remediation": {
+      "command": "redis-trib.rb check 127.0.0.1:6379",
+      "description": "废弃指令：禁止在生产运行",
+      "is_dry_run": true,
+      "requires_approval": true,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": "5.0",
+    "env": "prod",
+    "status": "Deprecated",
+    "acl_roles": [
+      "sre-admin",
+      "operator"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-010",
+    "title": "Redis 7.0 集群故障转移 SOP",
+    "keywords": [
+      "redis",
+      "cluster",
+      "failover",
+      "主从切换",
+      "故障转移",
+      "redis 7.0"
+    ],
+    "target_component": "Redis",
+    "symptoms": "Redis 7.0 实例宕机，需通过 CLUSTER FAILOVER TAKEOVER 接管主库。",
+    "diagnostic_steps": [
+      "执行 redis-cli -p 6379 cluster nodes 确认挂起的主节点 Node ID",
+      "进入对应的从库节点执行 CLUSTER FAILOVER 进行优雅接管"
+    ],
+    "standard_remediation": {
+      "command": "redis-cli -p 6379 CLUSTER FAILOVER",
+      "description": "触发现代 Redis 7.0 原生集群故障转移接管",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": null
+    },
+    "version": "v2.0",
+    "component_version": "7.0",
+    "env": "prod",
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-011",
+    "title": "Redis 缓存雪崩与高峰期防护 SOP",
+    "keywords": [
+      "redis",
+      "缓存雪崩",
+      "cache avalanche",
+      "flushall",
+      "高峰期"
+    ],
+    "target_component": "Redis",
+    "symptoms": "核心业务缓存大面积失效，DB 压力激增，CPU 达到 99%。",
+    "diagnostic_steps": [
+      "严禁在交易高峰期执行 FLUSHALL 或强杀进程",
+      "临时开启热点数据互斥锁与限流降级开关",
+      "逐步为失效 Key 预热分批设置随机过期时间"
+    ],
+    "standard_remediation": {
+      "command": "redis-cli config set maxmemory-policy allkeys-lru",
+      "description": "动态调整内存驱逐策略防止 OOM",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": [
+      "严禁在交易高峰期执行 FLUSHALL 或直接强杀主库进程，否则将导致底层数据库瞬间被击穿！"
+    ]
+  },
+  {
+    "id": "RB-011",
+    "title": "微服务网络分区与级联雪崩熔断降级 SOP",
+    "keywords": [
+      "network partition",
+      "packet loss",
+      "timeout",
+      "circuit breaker",
+      "cascading failure",
+      "503",
+      "504",
+      "网络分区",
+      "服务雪崩",
+      "熔断降级",
+      "gateway-service",
+      "order-service"
+    ],
+    "target_component": "Network",
+    "symptoms": "下游微服务发生跨机房网络分区或 100% 丢包，网关出现级联阻塞并返回 503/504，健康探针报告 DOWN。",
+    "diagnostic_steps": [
+      "检查网关至下游微服务的网络连通性与丢包率 (ping / traceroute)",
+      "分析下游核心接口调用的超时与阻塞线程数",
+      "评估是否需要触发本地服务降级 (Fallback) 或流量旁路隔离"
+    ],
+    "standard_remediation": {
+      "command": "curl -X POST http://127.0.0.1:8084/circuit_breaker/enable",
+      "description": "下发熔断降级策略，将故障下游调用切换为本地兜底响应，恢复网关健康",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": "curl -X POST http://127.0.0.1:8084/circuit_breaker/disable"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [
+      "NetworkPartitionException",
+      "503",
+      "504"
+    ],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-012",
+    "title": "核心支付网关密钥重置 SOP",
+    "keywords": [
+      "payment",
+      "gateway",
+      "key rotation",
+      "secret",
+      "支付网关",
+      "密钥重置"
+    ],
+    "target_component": "PaymentGateway",
+    "symptoms": "支付网关签名证书或加密私钥疑似泄漏，需进行紧急离线轮转。",
+    "diagnostic_steps": [
+      "仅限 SRE 管理员登录 Vault 获取加密公私钥对",
+      "执行私钥在线热更新并双写校验签名验证通过率"
+    ],
+    "standard_remediation": {
+      "command": "/opt/security/bin/rotate_payment_keys.sh --force",
+      "description": "执行机密级支付网关私钥轮转",
+      "is_dry_run": false,
+      "requires_approval": true,
+      "rollback_command": null
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-CVE-2026",
+    "title": "CVE-2026-XXXX 零日漏洞临时封禁预案",
+    "keywords": [
+      "cve-2026-xxxx",
+      "zero-day",
+      "security",
+      "waf"
+    ],
+    "target_component": "SecurityWAF",
+    "symptoms": "监测到 CVE-2026-XXXX 漏洞攻击流量",
+    "diagnostic_steps": [
+      "在安全网关封禁攻击源 IP 范围"
+    ],
+    "standard_remediation": {
+      "command": "iptables -A INPUT -s 198.51.100.0/24 -j DROP"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": []
+  },
+  {
+    "id": "RB-API-002",
+    "title": "缓存击穿熔断降级",
+    "keywords": [
+      "cache",
+      "redis"
+    ],
+    "target_component": "Redis",
+    "symptoms": "DB连接飙升",
+    "diagnostic_steps": [
+      "check db conn"
+    ],
+    "standard_remediation": {
+      "command": "redis-cli bgsave",
+      "rollback_command": "echo rollback"
+    },
+    "version": "v1.0",
+    "component_version": null,
+    "env": null,
+    "status": "Active",
+    "acl_roles": [
+      "sre-admin",
+      "operator",
+      "viewer"
+    ],
+    "error_codes": [],
+    "code_chunks": [],
+    "risk_warnings": []
+  }
+]

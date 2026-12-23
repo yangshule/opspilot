@@ -1,0 +1,118 @@
+// 1Panel Light Design System & Global Styles
+// 参考 1Panel 官方浅色主题 (Element Plus): 主色 #005eeb / 页面底 #f4f4f4 / 白卡片细边框
+:root {
+  /* Element Plus 主题覆盖 */
+  --el-color-primary: #005eeb;
+  --el-color-primary-light-3: #4c8ef1;
+  --el-color-primary-light-5: #7faef5;
+  --el-color-primary-light-7: #b2cef9;
+  --el-color-primary-light-8: #cce4fb;
+  --el-color-primary-light-9: #e5eefd;
+  --el-text-color-primary: #1f2329;
+  --el-text-color-regular: #606266;
+  --el-border-color: #dcdfe6;
+  --el-border-color-light: #e4e7ed;
+  --el-border-color-lighter: #ebeef5;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f4f4f4;
+  --el-fill-color-light: #f5f7fa;
+
+  /* 1Panel 官方色板 */
+  --panel-color-primary: #005eeb;
+  --panel-color-primary-light-7: #b2cef9;
+  --panel-color-primary-light-9: #e5eefd;
+
+  /* 布局与表面 */
+  --panel-bg: #f4f4f4;
+  --panel-sidebar-bg: #eaf1fd;
+  --panel-header-bg: #ffffff;
+  --panel-card-bg: #ffffff;
+  --panel-sub-bg: #fafafa;
+  --panel-border: #e4e7ed;
+  --panel-border-light: #ebeef5;
+  --panel-menu-item-bg: rgba(255, 255, 255, 0.55);
+
+  /* 主色 */
+  --panel-primary: #005eeb;
+  --panel-primary-hover: #196eed;
+  --panel-primary-active: #0049b8;
+
+  /* 文本 */
+  --text-main: #1f2329;
+  --text-sub: #646a73;
+  --text-muted: #8f959e;
+
+  /* 语义色 */
+  --color-success: #67c23a;
+  --color-success-light: #f0f9eb;
+  --color-warning: #e6a23c;
+  --color-warning-light: #fdf6ec;
+  --color-danger: #f56c6c;
+  --color-danger-light: #fef0f0;
+  --color-info: #909399;
+
+  /* 暗色终端 */
+  --terminal-bg: #1e1e1e;
+  --terminal-header-bg: #2a2a2a;
+  --terminal-border: #3a3a3a;
+  --terminal-text: #d4d4d4;
+
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 75px;
+  --header-height: 54px;
+
+  --font-sans: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--panel-bg);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+// 滚动条 (1Panel 同款)
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background-color: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #dddee0;
+  border-radius: 20px;
+
+  &:hover {
+    background-color: #c9cacd;
+  }
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+// 等宽代码标签
+.code-badge {
+  font-family: var(--font-mono);
+  background: var(--panel-color-primary-light-9);
+  border: 1px solid var(--panel-color-primary-light-7);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: var(--panel-color-primary);
+  word-break: break-all;
+}

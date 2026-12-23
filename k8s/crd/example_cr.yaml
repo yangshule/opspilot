@@ -1,0 +1,27 @@
+apiVersion: aiops.io/v1alpha1
+kind: AIOpsRemediation
+metadata:
+  name: rem-payment-oom-001
+  namespace: prod
+  labels:
+    app.kubernetes.io/managed-by: aiops-operator
+spec:
+  target:
+    namespace: prod
+    workloadType: Deployment
+    workloadName: payment-gateway
+    container: payment-app
+  trigger:
+    alertName: PodOOMKilledHighFrequency
+    severity: P1
+    source: Alertmanager
+    rawTelemetry:
+      exit_code: 137
+      memory_usage_mb: 2048
+      pod_name: payment-gateway-7b9c6f897d-kx91z
+    incidentId: inc-k8s-oom-101
+  policy:
+    autoApproveLevel: Level2
+    requireHumanApproval: true
+    dryRun: false
+    timeoutSeconds: 300

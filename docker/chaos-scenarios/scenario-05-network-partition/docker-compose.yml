@@ -1,0 +1,21 @@
+version: "3.8"
+services:
+  gateway-service:
+    build: .
+    ports:
+      - "8084:8084"
+    environment:
+      - PORT=8084
+      - DOWNSTREAM_URL=http://order-service:8085
+    networks:
+      - chaos-net
+
+  order-service:
+    image: python:3.11-slim
+    command: python -m http.server 8085
+    networks:
+      - chaos-net
+
+networks:
+  chaos-net:
+    driver: bridge

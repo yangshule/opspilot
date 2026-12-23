@@ -1,0 +1,46 @@
+{
+  "mode": "soft",
+  "everyTurns": 1,
+  "stepInterval": 8,
+  "requireDocSync": true,
+  "maxDigestLines": 25,
+  "maxDigestChars": 1600,
+  "strictMinDocChars": 40,
+  "constitutionPolicy": {
+    "soft": "force_ask",
+    "strict": {
+      "config": "deny",
+      "rules": "force_ask"
+    }
+  },
+  "stopSync": {
+    "minCodeFiles": 2,
+    "triggerOnNewOrDeletedFile": true
+  },
+  "codeGlobs": [
+    "**/*.{js,mjs,cjs,ts,tsx,jsx,py,go,rs,java,kt,cs,cpp,c,h,hpp,rb,php,swift,vue,svelte,sql,sh,ps1,proto}"
+  ],
+  "ignoreGlobs": [
+    "**/*.{md,mdx,txt,rst,lock}",
+    "**/*.{test,spec}.*",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/.gitignore",
+    "**/package.json",
+    "**/package-lock.json",
+    "**/pnpm-lock.yaml",
+    "**/yarn.lock",
+    "**/tsconfig*.json",
+    "**/.rule-anchor/**",
+    "**/grafana-10.2.0/**",
+    "**/prometheus/**"
+  ],
+  "files": {
+    "rules": ".rule-anchor/RULES.md",
+    "plan": ".rule-anchor/PLAN.md",
+    "architecture": ".rule-anchor/ARCHITECTURE.md"
+  },
+  "globalRulesPath": "",
+  "debugProbe": false
+}

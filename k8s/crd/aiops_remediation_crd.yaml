@@ -1,0 +1,220 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: aiopsremediations.aiops.io
+  annotations:
+    description: "AIOps 自主运维自愈任务 CRD"
+spec:
+  group: aiops.io
+  names:
+    kind: AIOpsRemediation
+    listKind: AIOpsRemediationList
+    plural: aiopsremediations
+    singular: aiopsremediation
+    shortNames:
+      - aiops
+      - rem
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - target
+                - trigger
+              properties:
+                target:
+                  type: object
+                  required:
+                    - namespace
+                    - workloadName
+                  properties:
+                    namespace:
+                      type: string
+                      description: "目标资源所在的 Kubernetes 命名空间"
+                    workloadType:
+                      type: string
+                      enum: ["Deployment", "StatefulSet", "DaemonSet", "Pod"]
+                      default: "Deployment"
+                      description: "目标工作负载类型"
+                    workloadName:
+                      type: string
+                      description: "目标工作负载名称"
+                    container:
+                      type: string
+                      description: "目标容器名称（可选）"
+                trigger:
+                  type: object
+                  required:
+                    - alertName
+                  properties:
+                    alertName:
+                      type: string
+                      description: "触发自愈的告警名称（如 PodCrashLooping, ContainerMemoryCritical）"
+                    severity:
+                      type: string
+                      enum: ["P1", "P2", "P3"]
+                      default: "P1"
+                      description: "故障告警等级"
+                    source:
+                      type: string
+                      default: "Alertmanager"
+                      description: "告警来源 (Alertmanager, K8sEvent, Manual)"
+                    rawTelemetry:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      description: "原始告警或时序指标载荷"
+                    incidentId:
+                      type: string
+                      description: "关联的故障事件唯一 ID"
+                policy:
+                  type: object
+                  properties:
+                    autoApproveLevel:
+                      type: string
+                      enum: ["Level1", "Level2", "Level3"]
+                      default: "Level2"
+                      description: "免批自动执行的最高安全等级上限（超出则阻断至人工审批）"
+                    requireHumanApproval:
+                      type: boolean
+                      default: false
+                      description: "是否强制启用 SRE 人机协同审批门禁"
+                    dryRun:
+                      type: boolean
+                      default: false
+                      description: "是否启用预演模式而不真正下发变更"
+                    timeoutSeconds:
+                      type: integer
+                      default: 300
+                      description: "自愈流程全局超时上限（秒）"
+                    cooldownSeconds:
+                      type: integer
+                      default: 300
+                      minimum: 0
+                      description: "故障防抖与自愈冷却时间窗口（秒）"
+                    maxRetries:
+                      type: integer
+                      default: 3
+                      minimum: 0
+                      maximum: 10
+                      description: "最大允许重试调谐次数"
+                    maxRemediationsPerWindow:
+                      type: integer
+                      default: 2
+                      minimum: 1
+                      description: "单冷却周期内最大允许执行自愈次数（超限触发防重启风暴熔断）"
+                    minReplicas:
+                      type: integer
+                      minimum: 0
+                      description: "弹性伸缩容量下限约束"
+                    maxReplicas:
+                      type: integer
+                      minimum: 0
+                      description: "弹性伸缩容量上限约束"
+                action:
+                  type: string
+                  enum:
+                    - RollingRestart
+                    - ScaleUp
+                    - ScaleDown
+                    - RollbackRevision
+                    - PodEvict
+                    - ForceDeleteStatefulPod
+                    - Custom
+                  description: "显式声明的原生 K8s 自愈动作类型"
+                replicas:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000
+                  description: "目标期望调整副本数"
+                targetRevision:
+                  type: integer
+                  minimum: 1
+                  description: "回滚目标历史版本号"
+              x-kubernetes-validations:
+                - rule: "!has(self.replicas) || (self.replicas >= 0 && self.replicas <= 1000)"
+                  message: "replicas must be between 0 and 1000"
+                - rule: "!(has(self.policy.minReplicas) && has(self.policy.maxReplicas)) || (self.policy.minReplicas <= self.policy.maxReplicas)"
+                  message: "minReplicas must be less than or equal to maxReplicas"
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum:
+                    - Pending
+                    - Diagnosing
+                    - Healing
+                    - PendingApproval
+                    - AwaitingApproval
+                    - Executing
+                    - Verifying
+                    - Succeeded
+                    - Failed
+                    - Rejected
+                    - CircuitBroken
+                    - TargetNotFound
+                    - Skipped
+                  default: "Pending"
+                  description: "当前自愈任务的生命周期阶段"
+                observedGeneration:
+                  type: integer
+                  description: "控制器最近调和的资源版本代数"
+                incidentId:
+                  type: string
+                  description: "诊断流生成的故障单号"
+                ticketId:
+                  type: string
+                  description: "人机协同审批挂起工单流水号（如有）"
+                startTime:
+                  type: string
+                  description: "自愈开始时间 ISO8601"
+                completionTime:
+                  type: string
+                  description: "自愈结束时间 ISO8601"
+                rootCause:
+                  type: string
+                  description: "Agent 诊断归因得出的核心根因说明"
+                proposedCommand:
+                  type: string
+                  description: "建议下发执行的自愈 Shell/Kubectl 命令"
+                executionStdout:
+                  type: string
+                  description: "自愈动作实际执行返回的标准输出回显"
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: ["True", "False", "Unknown"]
+                      lastTransitionTime:
+                        type: string
+                      reason:
+                        type: string
+                      message:
+                        type: string
+      additionalPrinterColumns:
+        - name: Target
+          type: string
+          jsonPath: .spec.target.workloadName
+        - name: Alert
+          type: string
+          jsonPath: .spec.trigger.alertName
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp

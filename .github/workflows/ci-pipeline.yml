@@ -1,0 +1,65 @@
+name: OpsPilot Production CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main", "develop", "release/*" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+
+jobs:
+  lint-and-audit:
+    name: Code Quality & AST Security Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.22
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Zero-Emoji Compliance Gate
+        run: |
+          python -c "
+          import unicodedata, glob
+          for p in glob.glob('**/*.md', recursive=True):
+              with open(p, 'r', encoding='utf-8') as f:
+                  for i, line in enumerate(f, 1):
+                      for ch in line:
+                          code = ord(ch)
+                          if (0x1F300 <= code <= 0x1FADF) or (0x2600 <= code <= 0x27BF):
+                              raise SystemExit(f'Emoji found at {p}:{i} -> {hex(code)}')
+          print('PASS: Zero-Emoji Gate Verified.')
+          "
+
+      - name: Run Go AST & Sanitizer Security Tests
+        run: |
+          cd go-core
+          go test -v -race -coverprofile=coverage.out ./pkg/sanitizer/...
+          go test -v ./pkg/sandbox/...
+
+      - name: Run Python LangGraph State Machine Tests
+        run: |
+          cd py-brain
+          pip install -r requirements.txt
+          python -m unittest discover -s tests -p "test_*.py"
+
+  build-and-publish:
+    name: Build & Security Scan
+    needs: lint-and-audit
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Distroless Docker Images
+        run: |
+          docker build -t opspilot-go-core:latest -f go-core/Dockerfile .
+          docker build -t opspilot-py-brain:latest -f py-brain/Dockerfile .

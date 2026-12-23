@@ -1,0 +1,52 @@
+groups:
+  - name: OpsPilotProductionAlerts
+    rules:
+      - alert: OpsPilotASTInterceptSpike
+        expr: increase(opspilot_ast_blocked_total[5m]) > 5
+        for: 1m
+        labels:
+          severity: critical
+          tier: security
+        annotations:
+          summary: "AST 语法审计高危拦截突增"
+          description: "最近 5 分钟内检测到超过 5 次危险命令拦截，可能存在恶意穿透或严重运维误操作。"
+
+      - alert: OpsPilotSelfHealingFailureHigh
+        expr: (sum(rate(opspilot_healing_failure_total[10m])) / sum(rate(opspilot_healing_total[10m]))) > 0.1
+        for: 3m
+        labels:
+          severity: critical
+          tier: aiops
+        annotations:
+          summary: "智能体自愈失败率超过 10%"
+          description: "自愈成功率持续低于 90%，需立即介入检查外部微服务依赖与 LLM 推理准确性。"
+
+      - alert: OpsPilotInferenceLatencyHigh
+        expr: histogram_quantile(0.99, sum(rate(opspilot_inference_duration_seconds_bucket[5m])) by (le)) > 10
+        for: 2m
+        labels:
+          severity: warning
+          tier: performance
+        annotations:
+          summary: "LangGraph 推演 P99 延迟突破 10 秒"
+          description: "智能体推演关键链路严重变慢，可能由于大模型接口限流或下游调用超时。"
+
+      - alert: OpsPilotSandboxWarmPoolDepleted
+        expr: opspilot_sandbox_warm_pool_idle == 0
+        for: 2m
+        labels:
+          severity: critical
+          tier: infrastructure
+        annotations:
+          summary: "Docker 沙箱预热池已耗尽"
+          description: "沙箱空闲池降至 0，自愈动作将降级为冷启动执行，显著增加处置延迟。"
+
+      - alert: OpsPilotOperatorCreditLow
+        expr: opspilot_operator_credit_score < 60
+        for: 1m
+        labels:
+          severity: warning
+          tier: audit
+        annotations:
+          summary: "操作员安全信用分触发熔断红线"
+          description: "操作员信用分低于 60 分，系统已自动冻结其终端与审批权限并转为只读观察态。"

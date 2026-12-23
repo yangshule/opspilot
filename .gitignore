@@ -1,0 +1,30 @@
+# Secrets & local runtime data
+.env
+.env.local
+.env.*.local
+py-brain/agent/hosts/data/hosts.json
+
+# Third-party runtime & large binaries
+grafana-10.2.0/
+go-core/bin/
+*.exe
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Frontend artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Go / OS / IDE artifacts
+coverage.out
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

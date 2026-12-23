@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package ops;
+
+option go_package = "pkg/pb;pb";
+
+// OpsSecurityService 提供受安全审计的命令执行与沙箱调度接口
+service OpsSecurityService {
+  // 执行受控命令（经过 AST 静态审计与安全沙箱）
+  rpc ExecuteSecureCommand (CommandRequest) returns (CommandResponse);
+
+  // 会话级可逆数据脱敏服务
+  rpc SanitizeTelemetry (SanitizeRequest) returns (SanitizeResponse);
+  rpc DesanitizeText (DesanitizeRequest) returns (DesanitizeResponse);
+}
+
+// 命令执行请求
+message CommandRequest {
+  string execution_id = 1;        // 执行流水号
+  string command = 2;             // 待执行的原始 Shell 命令行
+  int32 timeout_seconds = 3;      // 超时时间限制（秒）
+  bool is_dry_run = 4;            // 是否仅作 Dry-run / 语法安全校验而不实际执行
+  string target_container = 5;    // 指定运行的目标容器或沙箱 ID（为空则自动分配）
+}
+
+// 命令执行响应
+message CommandResponse {
+  string execution_id = 1;        // 对应的执行流水号
+  int32 exit_code = 2;            // 进程退出码
+  string stdout = 3;              // 标准输出
+  string stderr = 4;              // 标准错误输出
+  bool blocked_by_firewall = 5;   // 是否被安全防火墙阻断
+  string block_reason = 6;        // 阻断原因说明（如命中高危命令模式）
+  int64 duration_ms = 7;          // 执行耗时（毫秒）
+}
+
+// 遥测数据脱敏请求
+message SanitizeRequest {
+  string session_id = 1;          // 会话 ID
+  string raw_text = 2;            // 包含敏感信息的原始文本（日志/指标/告警）
+}
+
+// 遥测数据脱敏响应
+message SanitizeResponse {
+  string session_id = 1;          // 会话 ID
+  string sanitized_text = 2;      // 已经用占位符替换后的安全文本
+  int32 masked_count = 3;         // 本次脱敏的敏感实体数量
+}
+
+// 脱敏反向还原请求
+message DesanitizeRequest {
+  string session_id = 1;          // 会话 ID
+  string text = 2;                // 包含占位符的生成文本
+}
+
+// 脱敏反向还原响应
+message DesanitizeResponse {
+  string restored_text = 1;       // 还原后的文本
+}
