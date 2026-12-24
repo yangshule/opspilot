@@ -218,11 +218,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, watch, onMounted } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import { getRunbooks, createRunbook, importRunbooks, deleteRunbook, type RunbookItem } from '@/api/ops';
 
 const router = useRouter();
+const route = useRoute();
 const runbooks = ref<RunbookItem[]>([]);
 const searchQuery = ref('');
 
@@ -268,7 +269,21 @@ const loadRunbooks = async () => {
   } catch (e) {}
 };
 
-onMounted(loadRunbooks);
+const syncQueryFromRoute = () => {
+  const q = route.query.q || route.query.sop || route.query.component;
+  if (typeof q === 'string' && q.trim()) {
+    searchQuery.value = q.trim();
+  }
+};
+
+watch(() => [route.query.q, route.query.sop, route.query.component], () => {
+  syncQueryFromRoute();
+});
+
+onMounted(() => {
+  syncQueryFromRoute();
+  loadRunbooks();
+});
 
 const openCreateModal = () => {
   createForm.value = {

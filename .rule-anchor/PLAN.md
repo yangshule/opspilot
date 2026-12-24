@@ -12,9 +12,14 @@
 - [x] 交付 Linux SSH 主机接入模块 (`py-brain/agent/hosts/`)、SOP 预案手动录入/批量导入 (JSON/Markdown) 与 Copilot 文件上传脱敏诊断
 - [x] 重构 Vue 3 + 1Panel 前端侧边栏为【观测感知】【智能诊断】【知识演练】【安全执行】4 分组共 11 个视图 (`frontend/`)
 
-## Phase 2: Governance, Contract Alignment & Hardening
+## Phase 2: Governance, Contract Alignment & Hardening (Completed)
 - [x] 对齐 CI (`.github/workflows/ci-pipeline.yml`)：补 `./pkg/guardrail/...` 测试、Dockerfile 目标与 `OPSPILOT_CHAOS_MODE=local` 仿真开关
-- [ ] 对齐 `proto/ops_service.proto` 与 `ops-daemon` / `agent/client.py` 的 gRPC/HTTP 契约说明
-- [ ] 完善前端跨视图联动（大盘->Copilot、日志->SOP、Copilot->SOP、SOP->终端），收敛 `py-brain/web/static/`
-- [ ] 运行全量回归（`go test -race ./...`、`pytest py-brain/tests`、`frontend` 构建与 Zero-Emoji）
+- [x] 对齐 `proto/ops_service.proto` 与 `ops-daemon` / `agent/client.py` 的 gRPC/HTTP 契约说明
+- [x] 完善前端跨视图联动（大盘->Copilot、日志->SOP、Copilot->SOP、SOP->终端），收敛 `py-brain/web/static/`
+- [x] 运行全量回归（`go test -race ./...`、`pytest py-brain/tests`、`frontend` 构建与 Zero-Emoji）
 - [x] 新增 README 实机演示截图 (`docs/screenshots/`) 并修复 `approvals/index.vue` 中 `blast_radius` 空值保护
+
+## Phase 3: CI/CD Hardening & Deployment Automation
+- [ ] 扩展 CI (`.github/workflows/ci-pipeline.yml`) 覆盖 `frontend` 类型检查/构建 (`vue-tsc --noEmit && vite build`) 与全源码 Zero-Emoji 门禁 (`.go/.py/.ts/.vue/.proto/.md`)
+- [ ] 新增 `frontend/Dockerfile` 与根目录 `docker-compose.yml`，支持一键拉起 `go-core` + `py-brain` + `frontend` 完整平台
+- [ ] 补充 `go-core/cmd/ops-daemon/main_test.go` HTTP 契约单测，并显式检查 `w.Write` / `json.NewEncoder(w).Encode` 返回 `error`

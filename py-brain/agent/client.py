@@ -1,3 +1,12 @@
+"""
+OpsPilot Python -> Go 跨语言安全底座通信客户端。
+契约真相源：proto/ops_service.proto (OpsSecurityService)，当前通过 :50051 HTTP JSON 映射：
+  - POST /api/v1/execute    (CommandRequest -> CommandResponse)
+  - POST /api/v1/sanitize   (SanitizeRequest -> SanitizeResponse)
+  - POST /api/v1/desanitize (DesanitizeRequest -> DesanitizeResponse)
+  - GET  /healthz           (HealthResponse)
+"""
+
 import logging
 from typing import Optional, List, Dict, Any
 import httpx

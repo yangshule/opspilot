@@ -134,6 +134,10 @@
                 {{ tpl.is_anomaly || tpl.anomaly_score >= 0.6 ? '异常模式' : '常规模式' }} ({{ (tpl.anomaly_score * 100).toFixed(0) }}%)
               </span>
             </div>
+            <div class="template-actions">
+              <button class="tpl-link-btn" @click.stop="linkTemplateToRunbooks(tpl)">匹配 SOP</button>
+              <button class="tpl-link-btn primary" @click.stop="linkTemplateToCopilot(tpl)">Copilot 排查</button>
+            </div>
           </div>
         </div>
       </div>
@@ -170,6 +174,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { 
   queryLogs, 
@@ -178,6 +183,7 @@ import {
   type LogTemplateItem 
 } from '@/api/ops';
 
+const router = useRouter();
 const filterService = ref('');
 const filterLevel = ref('');
 const filterKeyword = ref('');
@@ -256,6 +262,23 @@ const handleSelectTemplate = (tid: string) => {
     selectedTemplateId.value = tid;
     fetchLogs(tid);
   }
+};
+
+const extractTemplateKeyword = (tpl: LogTemplateItem): string => {
+  const cleaned = tpl.pattern.replace(/<\*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const svc = tpl.services?.[0] || filterService.value || '';
+  return svc || cleaned.split(' ').slice(0, 3).join(' ');
+};
+
+const linkTemplateToRunbooks = (tpl: LogTemplateItem) => {
+  const q = extractTemplateKeyword(tpl);
+  router.push({ path: '/runbooks', query: { q } });
+};
+
+const linkTemplateToCopilot = (tpl: LogTemplateItem) => {
+  const service = tpl.services?.[0] || filterService.value || '';
+  const q = tpl.pattern.slice(0, 120);
+  router.push({ path: '/copilot', query: { service, q } });
 };
 
 const resetFilters = () => {
@@ -522,6 +545,42 @@ onMounted(() => {
 .anomaly-badge.low {
   background: rgba(103, 194, 58, 0.15);
   color: #67c23a;
+}
+
+.template-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #ebeef5;
+}
+
+.tpl-link-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
+  background: #ffffff;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tpl-link-btn:hover {
+  border-color: #005eeb;
+  color: #005eeb;
+}
+
+.tpl-link-btn.primary {
+  background: rgba(0, 94, 235, 0.1);
+  border-color: rgba(0, 94, 235, 0.3);
+  color: #005eeb;
+}
+
+.tpl-link-btn.primary:hover {
+  background: #005eeb;
+  color: #ffffff;
 }
 
 .stream-window {

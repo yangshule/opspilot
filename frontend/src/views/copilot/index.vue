@@ -42,6 +42,11 @@
               <div style="color: #005eeb; font-weight: 500;">
                 回显: {{ formatToolResult(t) }}
               </div>
+              <div v-if="(t.tool || t.name) === 'search_runbooks'" style="margin-top: 6px;">
+                <button class="el-button el-button--default el-button--small" @click="linkToRunbooks(t.args?.query || t.result?.[0]?.id || '')">
+                  查看匹配 SOP 预案
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -72,6 +77,9 @@
               @click="handleExecAction(m.remediation_card)"
             >
               <span>{{ m.remediation_card.executed ? '沙箱执行完成' : '受控沙箱执行' }}</span>
+            </button>
+            <button class="el-button el-button--default el-button--small" @click="linkToRunbooks(m.remediation_card.service || '')">
+              <span>查看 SOP 预案</span>
             </button>
             <button class="el-button el-button--default el-button--small" @click="router.push('/approvals')">
               <span>前往审批中心</span>
@@ -386,6 +394,11 @@ const handleReset = async () => {
   } catch (e) {}
 };
 
+const linkToRunbooks = (query: string) => {
+  const q = typeof query === 'string' ? query.trim() : '';
+  router.push({ path: '/runbooks', query: q ? { q } : {} });
+};
+
 onMounted(async () => {
   try {
     isWideMode.value = localStorage.getItem('copilot_wide_mode') === '1';
@@ -393,8 +406,14 @@ onMounted(async () => {
   await loadHistory();
   if (route.query.sop) {
     inputMessage.value = `请依据预案 @${route.query.sop} (${route.query.component || '微服务'}) 评估当前集群状态并提供自愈排查建议`;
+  } else if (route.query.alertId && route.query.service) {
+    inputMessage.value = `针对告警 ${route.query.alertId} 全面诊断微服务 @${route.query.service} 的近期指标、日志与根因，并检索匹配 SOP 预案`;
+  } else if (route.query.service && route.query.q) {
+    inputMessage.value = `针对日志异常模板「${route.query.q}」排查微服务 @${route.query.service} 的根因并匹配 SOP 预案`;
   } else if (route.query.service) {
     inputMessage.value = `全面诊断微服务 @${route.query.service} 的近期指标、日志与告警根因`;
+  } else if (route.query.q) {
+    inputMessage.value = `排查异常模式「${route.query.q}」并给出成对自愈与 SOP 建议`;
   }
 });
 </script>

@@ -13,6 +13,7 @@ import random
 import re
 import asyncio
 import threading
+import mimetypes
 import urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from typing import Dict, Any, List, Optional
@@ -31,6 +32,7 @@ if sys.platform == "win32":
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PY_BRAIN_DIR = os.path.dirname(CURRENT_DIR)
 PROJECT_ROOT = os.path.dirname(PY_BRAIN_DIR)
+FRONTEND_DIST_DIR = os.path.join(PROJECT_ROOT, "frontend", "dist")
 
 if PY_BRAIN_DIR not in sys.path:
     sys.path.insert(0, PY_BRAIN_DIR)
@@ -740,6 +742,43 @@ class OpsWorkbenchRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
+    def _serve_spa(self, req_path: str):
+        dist_root = os.path.realpath(FRONTEND_DIST_DIR)
+        index_file = os.path.join(dist_root, "index.html")
+        if not os.path.isfile(index_file):
+            hint = (
+                "<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'>"
+                "<title>OpsPilot Frontend Not Built</title></head>"
+                "<body style='font-family:sans-serif;padding:32px;line-height:1.6;'>"
+                "<h2>OpsPilot 前端静态产物未构建</h2>"
+                "<p>请在项目根目录执行: <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>，"
+                "或运行 Vite 开发服务器 (<code>npm run dev</code>)。</p>"
+                "</body></html>"
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(hint)))
+            self.end_headers()
+            self.wfile.write(hint)
+            return
+
+        rel_path = urllib.parse.unquote(req_path).lstrip("/")
+        if rel_path:
+            candidate = os.path.realpath(os.path.join(dist_root, rel_path))
+            try:
+                within_dist = os.path.commonpath([dist_root, candidate]) == dist_root
+            except ValueError:
+                within_dist = False
+            if within_dist and os.path.isfile(candidate):
+                guessed_type, _ = mimetypes.guess_type(candidate)
+                content_type = guessed_type or "application/octet-stream"
+                if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+                    content_type = f"{content_type}; charset=utf-8"
+                return self._serve_file(candidate, content_type)
+
+        # 未匹配到静态文件且非 /api/ 请求时回退到 SPA index.html
+        return self._serve_file(index_file, "text/html; charset=utf-8")
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -751,16 +790,9 @@ class OpsWorkbenchRequestHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        # 1. 静态资源路由
-        static_dir = os.path.join(CURRENT_DIR, "static")
-        if path in ("/", "/index.html", "/workbench", "/dashboard"):
-            return self._serve_file(os.path.join(static_dir, "index.html"), "text/html; charset=utf-8")
-        elif path.endswith(".css"):
-            return self._serve_file(os.path.join(static_dir, os.path.basename(path)), "text/css; charset=utf-8")
-        elif path.endswith(".js"):
-            return self._serve_file(os.path.join(static_dir, os.path.basename(path)), "application/javascript; charset=utf-8")
-        elif path.endswith(".svg"):
-            return self._serve_file(os.path.join(static_dir, os.path.basename(path)), "image/svg+xml")
+        # 1. 前端 SPA 与静态资源路由 (收敛至 frontend/dist)
+        if not path.startswith("/api/"):
+            return self._serve_spa(path)
 
         # 2. REST API 路由
         if path == "/api/status":

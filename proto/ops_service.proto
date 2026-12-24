@@ -4,7 +4,14 @@ package ops;
 
 option go_package = "pkg/pb;pb";
 
-// OpsSecurityService 提供受安全审计的命令执行与沙箱调度接口
+// OpsSecurityService 提供受安全审计的命令执行、会话级脱敏与健康探针接口
+//
+// 当前传输契约说明（`:50051` HTTP JSON 实时映射，供 go-core/cmd/ops-daemon 与 py-brain/agent/client.py 对齐）：
+//   - ExecuteSecureCommand -> POST /api/v1/execute     (CommandRequest  -> CommandResponse)
+//   - SanitizeTelemetry    -> POST /api/v1/sanitize    (SanitizeRequest -> SanitizeResponse)
+//   - DesanitizeText       -> POST /api/v1/desanitize  (DesanitizeRequest -> DesanitizeResponse)
+//   - HealthCheck          -> GET  /healthz            (HealthResponse)
+// 字段名与 JSON Tag 严格一一对应；后续引入原生 gRPC 传输时可直接复用本 Proto 定义。
 service OpsSecurityService {
   // 执行受控命令（经过 AST 静态审计与安全沙箱）
   rpc ExecuteSecureCommand (CommandRequest) returns (CommandResponse);
@@ -12,6 +19,9 @@ service OpsSecurityService {
   // 会话级可逆数据脱敏服务
   rpc SanitizeTelemetry (SanitizeRequest) returns (SanitizeResponse);
   rpc DesanitizeText (DesanitizeRequest) returns (DesanitizeResponse);
+
+  // 守护进程存活健康探针
+  rpc HealthCheck (HealthRequest) returns (HealthResponse);
 }
 
 // 命令执行请求
@@ -20,18 +30,28 @@ message CommandRequest {
   string command = 2;             // 待执行的原始 Shell 命令行
   int32 timeout_seconds = 3;      // 超时时间限制（秒）
   bool is_dry_run = 4;            // 是否仅作 Dry-run / 语法安全校验而不实际执行
-  string target_container = 5;    // 指定运行的目标容器或沙箱 ID（为空则自动分配）
+  string work_dir = 5;            // 命令执行工作目录（为空则使用沙箱默认目录）
 }
 
 // 命令执行响应
 message CommandResponse {
-  string execution_id = 1;        // 对应的执行流水号
-  int32 exit_code = 2;            // 进程退出码
-  string stdout = 3;              // 标准输出
-  string stderr = 4;              // 标准错误输出
-  bool blocked_by_firewall = 5;   // 是否被安全防火墙阻断
-  string block_reason = 6;        // 阻断原因说明（如命中高危命令模式）
-  int64 duration_ms = 7;          // 执行耗时（毫秒）
+  string execution_id = 1;          // 对应的执行流水号
+  int32 exit_code = 2;              // 进程退出码 (0 成功, 126 被安全策略静态阻断)
+  string stdout = 3;                // 标准输出
+  string stderr = 4;                // 标准错误输出
+  bool blocked_by_audit = 5;        // 是否被 Go AST 静态审计阻断
+  string audit_reason = 6;          // 阻断或放行审计原因说明
+  int64 duration_ms = 7;            // 执行耗时（毫秒）
+  string command_level = 8;         // 命令安全等级: ReadOnly / Mutating / Dangerous / Disallowed
+  repeated string detected_commands = 9; // AST 提取到的底层命令名列表
+}
+
+// 健康探针请求
+message HealthRequest {}
+
+// 健康探针响应
+message HealthResponse {
+  string status = 1;              // 健康状态标识（正常为 "healthy"）
 }
 
 // 遥测数据脱敏请求

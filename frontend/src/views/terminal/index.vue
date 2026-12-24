@@ -116,9 +116,11 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { executeTerminalCommand, getCurrentUser, getLinuxHosts, type LinuxHostItem } from '@/api/ops';
 
+const route = useRoute();
 const activeUser = ref('admin');
 const creditScore = ref(100.0);
 const targetHost = ref('sandbox-default-pod');
@@ -289,6 +291,19 @@ const submitCommand = async () => {
   }
 };
 
+const applyLinkedCommand = (rawCmd: unknown) => {
+  const cmd = typeof rawCmd === 'string' ? rawCmd.trim() : '';
+  if (!cmd) return;
+  setCommand(cmd);
+  const safeCmd = cmd.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  outputLines.value.push(`<span style="color: #95de64;">[SOP Linked] 已预填来自 SOP 预案的命令: ${safeCmd} (请核对目标主机后按 Enter 执行)</span>`);
+  scrollToBottom();
+};
+
+watch(() => route.query.cmd, (cmd) => {
+  applyLinkedCommand(cmd);
+});
+
 onMounted(async () => {
   try {
     const res = await getCurrentUser();
@@ -302,6 +317,7 @@ onMounted(async () => {
     linuxHosts.value = hRes.hosts || [];
     if (hRes.active_host_id) targetHost.value = hRes.active_host_id;
   } catch (e) {}
+  applyLinkedCommand(route.query.cmd);
 });
 </script>
 

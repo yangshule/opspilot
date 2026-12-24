@@ -1,3 +1,6 @@
+// Package main implements the OpsPilot security daemon (:50051 HTTP JSON).
+// Contract source of truth: proto/ops_service.proto (OpsSecurityService).
+// Routes: POST /api/v1/execute, /api/v1/sanitize, /api/v1/desanitize; GET /healthz.
 package main
 
 import (
