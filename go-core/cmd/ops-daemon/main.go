@@ -66,6 +66,23 @@ type DesanitizeResp struct {
 	RestoredText string `json:"restored_text"`
 }
 
+func (s *Server) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v1/execute", s.handleExecute)
+	mux.HandleFunc("POST /api/v1/sanitize", s.handleSanitize)
+	mux.HandleFunc("POST /api/v1/desanitize", s.handleDesanitize)
+	mux.HandleFunc("GET /healthz", s.handleHealth)
+	return mux
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write([]byte(`{"status":"healthy"}`)); err != nil {
+		s.logger.Error("Failed to write health response", "err", err)
+	}
+}
+
 func main() {
 	port := flag.Int("port", 50051, "HTTP/RPC listen port")
 	flag.Parse()
@@ -81,18 +98,9 @@ func main() {
 		logger:    logger,
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v1/execute", srv.handleExecute)
-	mux.HandleFunc("POST /api/v1/sanitize", srv.handleSanitize)
-	mux.HandleFunc("POST /api/v1/desanitize", srv.handleDesanitize)
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy"}`))
-	})
-
 	httpServer := &http.Server{
 		Addr:         fmt.Sprintf(":%d", *port),
-		Handler:      mux,
+		Handler:      srv.routes(),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 60 * time.Second,
 	}
@@ -160,7 +168,9 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		s.logger.Error("Failed to encode execute response", "err", err)
+	}
 }
 
 func (s *Server) handleSanitize(w http.ResponseWriter, r *http.Request) {
@@ -178,7 +188,9 @@ func (s *Server) handleSanitize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		s.logger.Error("Failed to encode sanitize response", "err", err)
+	}
 }
 
 func (s *Server) handleDesanitize(w http.ResponseWriter, r *http.Request) {
@@ -194,5 +206,7 @@ func (s *Server) handleDesanitize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		s.logger.Error("Failed to encode desanitize response", "err", err)
+	}
 }

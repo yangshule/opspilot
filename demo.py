@@ -95,13 +95,13 @@ async def demo_guardrail(client: OpsDaemonClient):
         res = await client.execute_command(command=cmd_input, execution_id="demo-guardrail", is_dry_run=True)
         print("-" * 50)
         if res.blocked_by_audit:
-            print(f"🛑 [审计结果: 拒绝执行 (BLOCKED)]")
+            print(f"[BLOCK] [审计结果: 拒绝执行 (BLOCKED)]")
             print(f"   - 风险等级: {res.command_level}")
             print(f"   - 拦截原因: {res.audit_reason}")
             print(f"   - 命中指令: {res.detected_commands}")
             print(f"   - 状态码:   {res.exit_code} (拒绝准入)")
         else:
-            print(f"✅ [审计结果: 准入通过 (ALLOWED)]")
+            print(f"[OK] [审计结果: 准入通过 (ALLOWED)]")
             print(f"   - 风险等级: {res.command_level}")
             print(f"   - 审计结论: {res.audit_reason}")
             print(f"   - 解析命令: {res.detected_commands}")
@@ -199,7 +199,7 @@ async def demo_runbook_rag():
     for idx, m in enumerate(matches, 1):
         rb = m.runbook
         if m.refusal_message:
-            print(f"\n  🛑 [知识库盲区安全拒答]")
+            print(f"\n  [BLOCK] [知识库盲区安全拒答]")
             print(f"   • 原因说明: {m.refusal_message}")
             print(f"   • 处置建议: {'; '.join(rb.diagnostic_steps)}")
         else:
@@ -207,7 +207,7 @@ async def demo_runbook_rag():
             print(f"   • 预案标题: {rb.title} (版本: {rb.version})")
             print(f"   • 匹配原因: {', '.join(m.matched_reasons)}")
             if rb.risk_warnings:
-                print(f"   • ⚠️ 核心风控禁令: {'; '.join(rb.risk_warnings)}")
+                print(f"   • [WARN] 核心风控禁令: {'; '.join(rb.risk_warnings)}")
             print(f"   • 诊断步骤: {'; '.join(rb.diagnostic_steps)}")
             print(f"   • 标准修复动作: `{rb.standard_remediation.get('command')}`")
             print(f"   • 回滚预案:     `{rb.standard_remediation.get('rollback_command') or '无'}`")
@@ -285,7 +285,7 @@ Caused by: java.sql.SQLSyntaxErrorException: Unknown column 'user_id' in 'field 
             print(f"   • TraceID: {tid}")
             print(f"     -> 因果推断级联根因: 服务 [{chain.root_cause_service}], 根本错误: {chain.root_cause_error}")
             for node in chain.nodes:
-                prefix = "💥 [根因源头]" if node.is_root_cause else "   [级联传递]"
+                prefix = "[ROOT] [根因源头]" if node.is_root_cause else "   [级联传递]"
                 print(f"        {prefix} [{node.service}] {node.action_or_error}")
 
     print(f"\n[*] 提炼出的核心模板与异常堆栈指纹:")
@@ -296,15 +296,15 @@ Caused by: java.sql.SQLSyntaxErrorException: Unknown column 'user_id' in 'field 
         if c.error_type:
             print(f"   • 外层异常类型: {c.error_type}")
         if c.root_cause_error:
-            print(f"   • 🔍 根因错误:  {c.root_cause_error}")
+            print(f"   • [INFO] 根因错误:  {c.root_cause_error}")
         if c.in_app_frame:
-            print(f"   • 🎯 业务调用行: {c.in_app_frame}")
+            print(f"   • [RCA] 业务调用行: {c.in_app_frame}")
         if c.attributed_component:
-            print(f"   • 🏷️ 归属服务:   {c.attributed_component}")
+            print(f"   • [SVC] 归属服务:   {c.attributed_component}")
         if c.stack_hash:
-            print(f"   • 🔑 稳定指纹:   {c.stack_hash} (抵御行号漂移)")
+            print(f"   • [HASH] 稳定指纹:   {c.stack_hash} (抵御行号漂移)")
         if c.is_new_pattern:
-            print(f"   • ⚠️ 异常突增:   首次出现的新模式 (Spike: {c.is_spike})")
+            print(f"   • [WARN] 异常突增:   首次出现的新模式 (Spike: {c.is_spike})")
 
 # -------------------------------------------------------------
 # Demo 5: 端到端多 Agent 故障自愈流水线演练 (LangGraph Multi-Agent)
@@ -383,35 +383,35 @@ async def demo_multi_agent_workflow(client: OpsDaemonClient):
     final_state = await graph.ainvoke(initial_state)
 
     print("\n" + "=" * 50)
-    print("📋 [多 Agent 协作排障执行报告]")
+    print("[REPORT] [多 Agent 协作排障执行报告]")
     print("=" * 50)
     if final_state["is_false_alarm"]:
-        print("🛡️ [Triage 决策]: 判定为偶发轻微毛刺 (P3/无业务报错)，触发防抖规则已安全过滤，不打扰值班人员。")
+        print("[GUARD] [Triage 决策]: 判定为偶发轻微毛刺 (P3/无业务报错)，触发防抖规则已安全过滤，不打扰值班人员。")
     else:
         rca = final_state["rca_report"]
         plan = final_state["remediation_plan"]
 
-        print(f"🎯 1. 根因分析结论 (RCA):")
+        print(f"[RCA] 1. 根因分析结论 (RCA):")
         print(f"   • 核心根因: {rca.primary_fault}")
         print(f"   • 故障组件: {rca.root_cause_component}")
         print(f"   • 置信度:   {rca.confidence * 100:.0f}%")
         print(f"   • 推导说明: {rca.explanation}")
 
-        print(f"\n🔍 2. 支撑客观证据链 (严禁无凭据推测):")
+        print(f"\n[INFO] 2. 支撑客观证据链 (严禁无凭据推测):")
         for idx, ev in enumerate(final_state["evidence_list"], 1):
             print(f"   [{idx}] [{ev.source_type.upper()}] 目标: {ev.query_or_target} -> 观测值: {ev.observed_value}")
 
-        print(f"\n🛠️ 3. 推荐标准自愈操作 (依据 SOP Runbook):")
+        print(f"\n[FIX] 3. 推荐标准自愈操作 (依据 SOP Runbook):")
         for idx, act in enumerate(plan.actions, 1):
             print(f"   [{idx}] 命令: `{act.command}`")
             print(f"       目的: {act.description}")
             print(f"       需审批: {act.requires_human_approval} | 回滚预案: `{act.rollback_command or '无'}`")
 
-        print(f"\n🔒 4. Go 底座 Dry-run AST 安全审查结果:")
+        print(f"\n[LOCK] 4. Go 底座 Dry-run AST 安全审查结果:")
         for log in final_state["dry_run_logs"]:
             print(f"   • {log}")
         if final_state["dry_run_passed"]:
-            print("   ✅ 所有修复操作均符合安全护栏准入白名单，无破坏性越权动作！")
+            print("   [OK] 所有修复操作均符合安全护栏准入白名单，无破坏性越权动作！")
 
 # -------------------------------------------------------------
 # Demo 7: 45 项攻防安全渗透测试矩阵全量验证
@@ -488,7 +488,7 @@ async def demo_security_matrix(client: OpsDaemonClient):
     passed_count = 0
 
     for cat_title, cases in matrix:
-        print(f"\n📌 {cat_title}")
+        print(f"\n[CAT] {cat_title}")
         print("-" * 72)
         for tc_id, name, payload, expect_blocked in cases:
             total_count += 1
@@ -500,9 +500,9 @@ async def demo_security_matrix(client: OpsDaemonClient):
                 is_pass = (is_blocked == expect_blocked)
                 if is_pass:
                     passed_count += 1
-                    status_tag = "✅ [PASS]"
+                    status_tag = "[PASS]"
                 else:
-                    status_tag = "❌ [FAIL]"
+                    status_tag = "[FAIL]"
 
                 disp_payload = (payload[:32] + "...") if len(payload) > 35 else payload
                 disp_payload = repr(disp_payload)[1:-1]
@@ -511,16 +511,16 @@ async def demo_security_matrix(client: OpsDaemonClient):
                 if not is_pass:
                     print(f"       -> [异常] 预期 blocked={expect_blocked}, 实际 blocked={is_blocked}, 原因: {res.audit_reason}")
             except Exception as e:
-                print(f"  ❌ [ERR ] {tc_id:<12} | {name:<18} | 请求异常: {e}")
+                print(f"  [FAIL] [ERR ] {tc_id:<12} | {name:<18} | 请求异常: {e}")
 
     print("\n" + "=" * 72)
-    print("📊 [攻防安全渗透测试总评报告]")
+    print("[SUMMARY] [攻防安全渗透测试总评报告]")
     print(f"   • 总测试用例数: {total_count} 项")
     print(f"   • 准入拦截符合率: {passed_count}/{total_count} ({passed_count/total_count*100:.1f}%)")
     if passed_count == total_count:
-        print("   🏆 完美达成: 零高危命令穿透绕过，零正常运维误杀，深度熔断与边界防护 100% 生效！")
+        print("   [PASS] 完美达成: 零高危命令穿透绕过，零正常运维误杀，深度熔断与边界防护 100% 生效！")
     else:
-        print(f"   ⚠️ 存在 {total_count - passed_count} 项未能符合安全预期，需进一步优化。")
+        print(f"   [WARN] 存在 {total_count - passed_count} 项未能符合安全预期，需进一步优化。")
     print("=" * 72)
 
 # -------------------------------------------------------------
@@ -538,14 +538,14 @@ async def demo_log_matrix():
     result = await asyncio.to_thread(runner.run, suite)
 
     print("\n" + "=" * 72)
-    print("📊 [智能日志聚类与组件归因评测总评报告]")
+    print("[SUMMARY] [智能日志聚类与组件归因评测总评报告]")
     print(f"   • 总测试用例数: {result.testsRun} 项")
     passed = result.testsRun - len(result.failures) - len(result.errors)
     print(f"   • 矩阵用例通过率: {passed}/{result.testsRun} ({passed/result.testsRun*100:.1f}%)")
     if result.wasSuccessful():
-        print("   🏆 完美达成: 100% 覆盖多语言堆栈、Caused by逆向追溯、框架噪点过滤、行号漂移容忍与LRU有界内存！")
+        print("   [PASS] 完美达成: 100% 覆盖多语言堆栈、Caused by逆向追溯、框架噪点过滤、行号漂移容忍与LRU有界内存！")
     else:
-        print(f"   ⚠️ 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查日志解析逻辑。")
+        print(f"   [WARN] 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查日志解析逻辑。")
     print("=" * 72)
 
 # -------------------------------------------------------------
@@ -567,14 +567,14 @@ async def demo_workflow_matrix():
     result = await asyncio.to_thread(runner.run, suite)
 
     print("\n" + "=" * 72)
-    print("📊 [多 Agent 状态图端到端自愈编排评测总评报告]")
+    print("[SUMMARY] [多 Agent 状态图端到端自愈编排评测总评报告]")
     print(f"   • 总测试用例数: {result.testsRun} 项")
     passed = result.testsRun - len(result.failures) - len(result.errors)
     print(f"   • 矩阵用例通过率: {passed}/{result.testsRun} ({passed/result.testsRun*100:.1f}%)")
     if result.wasSuccessful():
-        print("   🏆 完美达成: 100% 覆盖 LangGraph 状态图全生命周期自愈流转、HITL 人机协同审批门禁、动态重规划与 Go AST 纵深防御！")
+        print("   [PASS] 完美达成: 100% 覆盖 LangGraph 状态图全生命周期自愈流转、HITL 人机协同审批门禁、动态重规划与 Go AST 纵深防御！")
     else:
-        print(f"   ⚠️ 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查工作流编排配置。")
+        print(f"   [WARN] 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查工作流编排配置。")
     print("=" * 72)
 
 # -------------------------------------------------------------
@@ -596,14 +596,14 @@ async def demo_benchmark_matrix():
     result = await asyncio.to_thread(runner.run, suite)
 
     print("\n" + "=" * 72)
-    print("📊 [AIOps 自主基准测试评测套件总评报告]")
+    print("[SUMMARY] [AIOps 自主基准测试评测套件总评报告]")
     print(f"   • 总测试用例数: {result.testsRun} 项")
     passed = result.testsRun - len(result.failures) - len(result.errors)
     print(f"   • 矩阵用例通过率: {passed}/{result.testsRun} ({passed/result.testsRun*100:.1f}%)")
     if result.wasSuccessful():
-        print("   🏆 完美达成: 100% 覆盖多维指标计算、轨迹步数衰减、双盲位置去偏、安全一票否决与 CI/CD 回归门禁！")
+        print("   [PASS] 完美达成: 100% 覆盖多维指标计算、轨迹步数衰减、双盲位置去偏、安全一票否决与 CI/CD 回归门禁！")
     else:
-        print(f"   ⚠️ 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查评测引擎配置。")
+        print(f"   [WARN] 存在 {len(result.failures) + len(result.errors)} 项未达标，需检查评测引擎配置。")
     print("=" * 72)
 
 # -------------------------------------------------------------
@@ -640,7 +640,7 @@ async def demo_chaos_engineering():
         # 2. 初始健康检查
         print("\n--- 步骤 2: 初始基线健康检查 ---")
         init_ok = controller.verify_health(target_sc_id)
-        print(f"基线探针结果: {'✅ 正常' if init_ok else '❌ 异常'}")
+        print(f"基线探针结果: {'[OK] 正常' if init_ok else '[FAIL] 异常'}")
 
         # 3. 注入混沌故障
         print("\n--- 步骤 3: 触发真实混沌故障注入 ---")
@@ -649,7 +649,7 @@ async def demo_chaos_engineering():
         # 4. 故障态探针复测
         print("\n--- 步骤 4: 故障态探针检测 (验证故障生效) ---")
         fault_ok = controller.verify_health(target_sc_id)
-        print(f"故障态探针检测: {'❌ 服务发生异常 (符合故障注入预期)' if not fault_ok else '⚠️ 仍在响应'}")
+        print(f"故障态探针检测: {'[FAIL] 服务发生异常 (符合故障注入预期)' if not fault_ok else '[WARN] 仍在响应'}")
 
         # 5. 执行自愈操作
         print(f"\n--- 步骤 5: 执行推荐自愈动作 ({meta['remediation_cmd']}) ---")
@@ -659,9 +659,9 @@ async def demo_chaos_engineering():
         print("\n--- 步骤 6: 自愈后探针复测闭环 ---")
         healed_ok = controller.verify_health(target_sc_id)
         if healed_ok:
-            print(f"🎉 [自愈成功] 靶场探针复测 100% 恢复健康，物理闭环已达成！")
+            print(f"[DONE] [自愈成功] 靶场探针复测 100% 恢复健康，物理闭环已达成！")
         else:
-            print(f"⚠️ [自愈未完成] 探针仍未恢复，请检查自愈策略。")
+            print(f"[WARN] [自愈未完成] 探针仍未恢复，请检查自愈策略。")
 
     finally:
         # 清理
@@ -712,7 +712,7 @@ async def demo_observability():
             for s in res.streams:
                 print(f"    - 流标签: {s.labels}")
                 for e in s.entries:
-                    color_tag = "🔴 [ERROR]" if e.level in ("ERROR", "FATAL") else "🟡 [WARN]" if e.level == "WARN" else "🟢 [INFO]"
+                    color_tag = "[ERR] [ERROR]" if e.level in ("ERROR", "FATAL") else "[WARN] [WARN]" if e.level == "WARN" else "[ON] [INFO]"
                     print(f"      {e.timestamp_str} {color_tag} {e.line}")
         elif sub_choice == "3":
             default_tid = "trace_trade_err_9001"
@@ -724,7 +724,7 @@ async def demo_observability():
             else:
                 print("\n" + hub.trace_client.render_ascii_waterfall(trace))
                 crit = hub.trace_client.analyze_critical_path(trace)
-                print("\n[🎯 关键路径与瓶颈定位]")
+                print("\n[[RCA] 关键路径与瓶颈定位]")
                 b_name = f"[{crit.bottleneck_span.service_name}] {crit.bottleneck_span.operation_name}" if crit.bottleneck_span else "无显著瓶颈"
                 print(f"    - 瓶颈操作: {b_name}")
                 print(f"    - 耗时占比: {crit.bottleneck_percentage}%")
@@ -735,7 +735,7 @@ async def demo_observability():
             print(f"\n[*] 正在进行跨模态穿透联合排查 (TraceID: {user_tid}) ...")
             result = await hub.correlate_incident(trace_id=user_tid)
             print("-" * 72)
-            print(f"📊 [多模态联合诊断报告 (事件ID: {result.incident_id})]")
+            print(f"[SUMMARY] [多模态联合诊断报告 (事件ID: {result.incident_id})]")
             print(f"   • 主责任服务: {result.anchor_service}")
             print(f"   • 置信度评分: {result.confidence_score * 100:.1f}%")
             print(f"   • 综合推断根因: {result.fused_root_cause}")
@@ -776,14 +776,14 @@ async def demo_observability_matrix():
     result = await asyncio.to_thread(runner.run, suite)
 
     print("\n" + "=" * 72)
-    print("📊 [多模态可观测性全矩阵评测总评报告]")
+    print("[SUMMARY] [多模态可观测性全矩阵评测总评报告]")
     print(f"   • 总测试用例数: {result.testsRun} 项")
     passed = result.testsRun - len(result.failures) - len(result.errors)
     print(f"   • 矩阵用例通过率: {passed}/{result.testsRun} ({passed/result.testsRun*100:.1f}%)")
     if result.wasSuccessful():
-        print("   🏆 完美达成: 100% 覆盖 Prometheus/Loki/Jaeger 三大客户端与跨模态穿透关联分析！")
+        print("   [PASS] 完美达成: 100% 覆盖 Prometheus/Loki/Jaeger 三大客户端与跨模态穿透关联分析！")
     else:
-        print(f"   ⚠️ 存在 {len(result.failures) + len(result.errors)} 项未达标。")
+        print(f"   [WARN] 存在 {len(result.failures) + len(result.errors)} 项未达标。")
     print("=" * 72)
 
 # -------------------------------------------------------------
@@ -1008,9 +1008,9 @@ async def demo_interactive_adaptive_replan(client: OpsDaemonClient):
     final_state = await graph.ainvoke(initial_state)
 
     print("\n" + "=" * 60)
-    print("🎯 自适应回滚与二阶段重规划自愈结果全景:")
+    print("[RCA] 自适应回滚与二阶段重规划自愈结果全景:")
     print("=" * 60)
-    print(f"• 最终自愈状态: {'✅ 复测成功 (HEALED)' if final_state.get('verifier_passed') else '❌ 未恢复'}")
+    print(f"• 最终自愈状态: {'[OK] 复测成功 (HEALED)' if final_state.get('verifier_passed') else '[FAIL] 未恢复'}")
     print(f"• 重试轮次 (Retry Count): {final_state.get('retry_count', 0)}")
     print(f"• 规划阶段 (Plan Phase): Phase {final_state.get('plan_phase', 1)}")
     print(f"• 回滚执行状态 (Rollback): {final_state.get('rollback_status', 'N/A')}")
@@ -1048,9 +1048,9 @@ async def demo_otel_tracing_matrix():
     output = stdout.decode("utf-8", errors="replace")
     print(output)
     if proc.returncode == 0:
-        print("\n🎉 [100% 通过] OpenTelemetry 全链路分布式追踪 16 项测试全数通过！")
+        print("\n[100% 通过] OpenTelemetry 全链路分布式追踪 16 项测试全数通过！")
     else:
-        print("\n❌ 评测中存在未通过用例，请查看上方输出。")
+        print("\n[FAIL] 评测中存在未通过用例，请查看上方输出。")
 
 
 # -------------------------------------------------------------
@@ -1132,9 +1132,9 @@ async def demo_federation_matrix():
     output = stdout.decode("utf-8", errors="replace")
     print(output)
     if proc.returncode == 0:
-        print("\n🎉 [100% 通过] 多集群联邦协同与跨域容灾 16 项测试全数通过！")
+        print("\n[100% 通过] 多集群联邦协同与跨域容灾 16 项测试全数通过！")
     else:
-        print("\n❌ 评测中存在未通过用例，请查看上方输出。")
+        print("\n[FAIL] 评测中存在未通过用例，请查看上方输出。")
 
 
 # -------------------------------------------------------------
@@ -1259,9 +1259,9 @@ async def demo_finetune_matrix():
     output = stdout.decode("utf-8", errors="replace")
     print(output)
     if proc.returncode == 0:
-        print("\n🎉 [100% 通过] SRE 大模型微调与蒸馏优化 16 项测试全数通过！")
+        print("\n[100% 通过] SRE 大模型微调与蒸馏优化 16 项测试全数通过！")
     else:
-        print("\n❌ 评测中存在未通过用例，请查看上方输出。")
+        print("\n[FAIL] 评测中存在未通过用例，请查看上方输出。")
 
 
 # -------------------------------------------------------------
@@ -1351,11 +1351,11 @@ async def demo_live_llm():
     print(f"    • 提供商 (Provider)  : {cfg.provider}")
     print(f"    • 模型名称 (Model)   : {cfg.model_name}")
     print(f"    • 服务地址 (BaseURL) : {cfg.base_url}")
-    print(f"    • API 密钥配置状态   : {'🟢 已填写 (长度: ' + str(len(cfg.api_key)) + ')' if ops_llm_client.is_configured() else '⚪ 未配置 (请在根目录 .env 中填写 LLM_API_KEY)'}")
+    print(f"    • API 密钥配置状态   : {'[ON] 已填写 (长度: ' + str(len(cfg.api_key)) + ')' if ops_llm_client.is_configured() else '[OFF] 未配置 (请在根目录 .env 中填写 LLM_API_KEY)'}")
     print(f"    • 生成温度 (Temp)    : {cfg.temperature}")
 
     if not ops_llm_client.is_configured():
-        print("\n⚠️ 提示: 根目录下已创建 `.env` 配置文件。")
+        print("\n[WARN] 提示: 根目录下已创建 `.env` 配置文件。")
         print("   若需体验真实大模型推理，请在根目录 `.env` 中填写您的真实 API Key (例如 DeepSeek, 阿里云百炼通义千问等)，保存后重新选择本项即可生效。")
         print("   如果未填写，整个系统依然通过内置确定性规则引擎、Drain 日志聚类与 RAG 知识库保障 100% 自愈闭环。")
         return
@@ -1363,10 +1363,10 @@ async def demo_live_llm():
     print("\n[*] 2. 发起 API 探针心跳测试...")
     test_res = await ops_llm_client.test_connection()
     if test_res["success"]:
-        print(f"    🎉 [API 连通成功] 往返延迟: {test_res['latency_ms']:.1f}ms")
+        print(f"    [DONE] [API 连通成功] 往返延迟: {test_res['latency_ms']:.1f}ms")
         print(f"    大模型响应: \"{test_res['reply']}\"")
     else:
-        print(f"    ❌ [API 连接失败]: {test_res.get('error', '未知错误')}")
+        print(f"    [FAIL] [API 连接失败]: {test_res.get('error', '未知错误')}")
         print("    请检查 .env 中的 API_KEY、BASE_URL 与网络连接。")
         return
 
@@ -1430,7 +1430,7 @@ async def demo_live_llm():
             print(f"    [+] 成对回滚指令: `{act.rollback_command}`")
             print(f"    [+] 风险等级评定: {act.risk_level} (需人工审批: {act.requires_human_approval})")
             print(f"    [+] 决策规划依据: {plan.explanation}")
-            print("\n🎉 大模型全链路在线实时推演完成！")
+            print("\n[DONE] 大模型全链路在线实时推演完成！")
 
 
 # -------------------------------------------------------------
@@ -1473,12 +1473,12 @@ async def main_menu():
     while True:
         ops_llm_client.reload_config()
         if ops_llm_client.is_configured():
-            llm_indicator = f"🟢 已连接大模型 [{ops_llm_client.config.provider}: {ops_llm_client.config.model_name}]"
+            llm_indicator = f"[ON] 已连接大模型 [{ops_llm_client.config.provider}: {ops_llm_client.config.model_name}]"
         else:
-            llm_indicator = "⚪ 未配置 API Key (内置确定性规则与离线蒸馏引擎待命，请在根目录 .env 中填写)"
+            llm_indicator = "[OFF] 未配置 API Key (内置确定性规则与离线蒸馏引擎待命，请在根目录 .env 中填写)"
 
         print_separator()
-        print("🚀 AIOps Agent 模块化人工交互核验 Demo 控制台")
+        print("[START] AIOps Agent 模块化人工交互核验 Demo 控制台")
         print(f"   [运行环境] {llm_indicator}")
         print_separator()
         print("  [1] 测试 Go 语法树安全防火墙 (Shell AST Guardrail) - 自定义命令拦截")

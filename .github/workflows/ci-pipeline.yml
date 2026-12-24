@@ -24,27 +24,46 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
       - name: Zero-Emoji Compliance Gate
         run: |
-          python -c "
-          import unicodedata, glob
-          for p in glob.glob('**/*.md', recursive=True):
-              with open(p, 'r', encoding='utf-8') as f:
-                  for i, line in enumerate(f, 1):
-                      for ch in line:
-                          code = ord(ch)
-                          if (0x1F300 <= code <= 0x1FADF) or (0x2600 <= code <= 0x27BF):
-                              raise SystemExit(f'Emoji found at {p}:{i} -> {hex(code)}')
-          print('PASS: Zero-Emoji Gate Verified.')
-          "
+          python - <<'EOF'
+          from pathlib import Path
+          exts = {".md", ".go", ".py", ".ts", ".vue", ".proto", ".yml", ".yaml"}
+          skip_dirs = {"grafana-10.2.0", "node_modules", "dist", ".git", "__pycache__", "prometheus"}
+          for p in Path(".").rglob("*"):
+              if not p.is_file() or p.suffix not in exts:
+                  continue
+              if any(part in skip_dirs for part in p.parts):
+                  continue
+              for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                  for ch in line:
+                      code = ord(ch)
+                      if (0x1F300 <= code <= 0x1FADF) or (0x2600 <= code <= 0x27BF):
+                          raise SystemExit(f"Emoji found at {p}:{i} -> {hex(code)}")
+          print("PASS: Full-Source Zero-Emoji Gate Verified.")
+          EOF
 
-      - name: Run Go AST & Sanitizer Security Tests
+      - name: Run Go AST, Sanitizer & Daemon Tests
         run: |
           cd go-core
           go test -v -race ./pkg/guardrail/...
           go test -v -race -coverprofile=coverage.out ./pkg/sanitizer/...
           go test -v -race ./pkg/sandbox/...
+          go test -v -race ./cmd/ops-daemon/...
           go build -o bin/ops-daemon ./cmd/ops-daemon
+
+      - name: Build Frontend (vue-tsc & Vite)
+        run: |
+          cd frontend
+          npm ci
+          npm run build
 
       - name: Run Python LangGraph State Machine Tests
         env:
@@ -64,7 +83,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Build Distroless Docker Images
+      - name: Validate Compose & Build Docker Images
         run: |
+          docker compose config -q
           docker build -t opspilot-go-core:latest -f go-core/Dockerfile .
           docker build -t opspilot-py-brain:latest -f py-brain/Dockerfile .
+          docker build -t opspilot-frontend:latest -f frontend/Dockerfile .

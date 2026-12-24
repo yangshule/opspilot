@@ -19,7 +19,9 @@
 - [x] 运行全量回归（`go test -race ./...`、`pytest py-brain/tests`、`frontend` 构建与 Zero-Emoji）
 - [x] 新增 README 实机演示截图 (`docs/screenshots/`) 并修复 `approvals/index.vue` 中 `blast_radius` 空值保护
 
-## Phase 3: CI/CD Hardening & Deployment Automation
-- [ ] 扩展 CI (`.github/workflows/ci-pipeline.yml`) 覆盖 `frontend` 类型检查/构建 (`vue-tsc --noEmit && vite build`) 与全源码 Zero-Emoji 门禁 (`.go/.py/.ts/.vue/.proto/.md`)
-- [ ] 新增 `frontend/Dockerfile` 与根目录 `docker-compose.yml`，支持一键拉起 `go-core` + `py-brain` + `frontend` 完整平台
-- [ ] 补充 `go-core/cmd/ops-daemon/main_test.go` HTTP 契约单测，并显式检查 `w.Write` / `json.NewEncoder(w).Encode` 返回 `error`
+## Phase 3: CI/CD Hardening & Deployment Automation (Completed)
+- [x] 扩展 CI (`.github/workflows/ci-pipeline.yml`) 覆盖 `frontend` 类型检查/构建 (`vue-tsc --noEmit && vite build`) 与全源码 Zero-Emoji 门禁 (`.go/.py/.ts/.vue/.proto/.md/.yml/.yaml`，已清理存量 `86` 处命中)
+- [x] 新增 `frontend/Dockerfile`、`frontend/nginx.conf` 与根目录 `docker-compose.yml`（含 `OPS_DAEMON_URL` 容器通信配置），支持一键拉起 `go-core` + `py-brain` + `frontend` 完整平台
+- [x] 补充 `go-core/cmd/ops-daemon/main_test.go` HTTP 契约单测，并显式检查 `w.Write` / `json.NewEncoder(w).Encode` 返回 `error`
+
+> Phase 2 验证基线（提交 `1bc4eea`）：`go test ./...` 通过、`py-brain` `270` tests 通过（`OPSPILOT_CHAOS_MODE=local`）、`frontend` `vue-tsc --noEmit && vite build` 通过（`7.90s`）、`.md` Zero-Emoji `0` 命中。

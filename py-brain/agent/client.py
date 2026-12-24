@@ -8,6 +8,7 @@ OpsPilot Python -> Go 跨语言安全底座通信客户端。
 """
 
 import logging
+import os
 from typing import Optional, List, Dict, Any
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -65,14 +66,15 @@ class OpsDaemonClient:
     所有命令执行、数据脱敏与反向还原，必须通过本客户端发送给 Go 守护进程处理。
     """
 
-    def __init__(self, base_url: str = "http://127.0.0.1:50051", timeout: float = 30.0):
+    def __init__(self, base_url: Optional[str] = None, timeout: float = 30.0):
         """
         初始化客户端配置
-        :param base_url: Go 守护进程监听的本地服务地址（默认 50051 端口）
+        :param base_url: Go 守护进程监听的服务地址（默认读取 OPS_DAEMON_URL，兜底 http://127.0.0.1:50051）
         :param timeout: 网络请求默认超时时间（秒）
         """
+        resolved_url = base_url or os.getenv("OPS_DAEMON_URL") or "http://127.0.0.1:50051"
         # rstrip("/"): 去除末尾多余的斜杠，防止拼接 URL 时出现类似 "http://127.0.0.1:50051//api" 的路径错误
-        self.base_url = base_url.rstrip("/")
+        self.base_url = resolved_url.rstrip("/")
         self.timeout = timeout
 
     async def is_healthy(self) -> bool:

@@ -213,7 +213,7 @@ def test_phase2_endpoints():
             print("    [+] 工单列表包含完整的 execution 和 rollback_execution 数据结构")
 
         print("\n========================================================")
-        print("🎉 [Phase 2 全量集成测试验证通过！沙箱执行与 HITL 审查完美闭环]")
+        print("[OK] [Phase 2 全量集成测试验证通过！沙箱执行与 HITL 审查完美闭环]")
         print("========================================================\n")
 
     finally:

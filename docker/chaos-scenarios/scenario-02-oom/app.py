@@ -62,7 +62,7 @@ class PaymentServiceHandler(http.server.BaseHTTPRequestHandler):
                 print(f"[!] 内存持续泄露: 已占用 {total_mb} MB / 限额 {MAX_HEAP_MB} MB")
 
                 if total_mb >= MAX_HEAP_MB:
-                    print("💥 [CRITICAL] 内存超限，触发系统 OOM-Killer 崩溃退出 (Exit Code: 137)")
+                    print("[CRITICAL] 内存超限，触发系统 OOM-Killer 崩溃退出 (Exit Code: 137)")
                     sys.stdout.flush()
                     # 模拟 OOM 崩溃退出
                     os._exit(137)
@@ -72,7 +72,7 @@ class PaymentServiceHandler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "LEAKING", "allocated_mb": total_mb}).encode("utf-8"))
             except MemoryError:
-                print("💥 [MemoryError] 操作系统物理分配拒绝，容器崩溃")
+                print("[MemoryError] 操作系统物理分配拒绝，容器崩溃")
                 os._exit(137)
         elif self.path == "/reset":
             MEMORY_LEAK_HOLDER.clear()

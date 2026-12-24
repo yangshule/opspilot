@@ -72,7 +72,7 @@ class StorageServiceHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/write":
             dummy_file = os.path.join(DATA_DIR, "dummy_fill.bin")
             if os.path.exists(dummy_file):
-                print("💥 [ENOSPC] 磁盘空间打满，写入拒绝: No space left on device: /var/log/app.log")
+                print("[ENOSPC] 磁盘空间打满，写入拒绝: No space left on device: /var/log/app.log")
                 self.send_response(507) # Insufficient Storage
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()

@@ -24,26 +24,21 @@ def test_phase1_endpoints():
     base_url = f"http://127.0.0.1:{test_port}"
 
     try:
-        # 1. 验证首页与静态资源加载
+        # 1. 验证 Vue SPA 首页托管 (frontend/dist 或未构建提示页)
         req = urllib.request.Request(f"{base_url}/")
         with urllib.request.urlopen(req) as resp:
             content = resp.read().decode("utf-8")
             assert resp.status == 200
             assert "OpsPilot" in content
-            assert "chart.js" in content.lower()
-            assert "qpsLatencyChart" in content
-            print("[+] 1. HTML 首页与 Chart.js 静态注入验证通过")
+            print("[+] 1. Vue SPA 首页托管验证通过")
 
-        # 2. 验证 /app.js 包含新增的 Chart 初始化和 SSE 逻辑
-        req = urllib.request.Request(f"{base_url}/app.js")
+        # 2. 验证非 /api/ 子路由 SPA 回退
+        req = urllib.request.Request(f"{base_url}/dashboard")
         with urllib.request.urlopen(req) as resp:
             content = resp.read().decode("utf-8")
             assert resp.status == 200
-            assert "qpsLatencyChart" in content
-            assert "EventSource" in content
-            assert "ALERT_PRESETS" in content
-            assert "runbook-table-body" in content
-            print("[+] 2. app.js 前端脚本功能组件与 SOP 知识库表格映射验证通过")
+            assert "OpsPilot" in content
+            print("[+] 2. 前端子路由 SPA 回退验证通过")
 
         # 2.1 验证 /api/runbooks 预案列表加载
         req = urllib.request.Request(f"{base_url}/api/runbooks")
@@ -115,7 +110,7 @@ def test_phase1_endpoints():
             assert "pipeline_finished" in events_received
 
         print("\n========================================================")
-        print("🎉 [Phase 1 全量集成测试验证通过！所有接口与前端组件均正常]")
+        print("[OK] [Phase 1 全量集成测试验证通过！所有接口与前端组件均正常]")
         print("========================================================\n")
 
     finally:

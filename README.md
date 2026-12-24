@@ -53,6 +53,18 @@ OpsPilot 是一款基于 **Go 底层安全底座 + Python 智能推演大脑 + V
 
 ## 快速启动与验证
 
+### 方式 A：Docker Compose 一键启动（推荐）
+
+```powershell
+# 一键构建并拉起 go-core (:50051) + py-brain (:8888) + frontend (:3000)
+docker compose up --build -d
+# 访问 http://localhost:3000
+```
+
+> 可在环境变量中传入 `LLM_API_KEY` 以启用在线大模型推演；未设置时默认使用确定性规则引擎。
+
+### 方式 B：本地源码开发
+
 ```powershell
 # 1. 启动 Go 安全守护进程 (默认监听 :50051)
 cd go-core

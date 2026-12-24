@@ -224,7 +224,7 @@ class TraceClient:
             # 突出显示极端耗时
             dur_str = f"{span.duration_ms:.1f}ms"
             if span.duration_ms > 2000:
-                dur_str = f"🔥 {dur_str}"
+                dur_str = f"[HOT] {dur_str}"
 
             lines.append(
                 f"{indent}{branch} +{offset_ms:7.1f}ms | {status_flag:7} | [{span.service_name}] {span.operation_name} ({dur_str})"

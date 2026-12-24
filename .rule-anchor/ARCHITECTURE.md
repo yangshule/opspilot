@@ -7,12 +7,13 @@ OpsPilot 是一款采用 **Go 安全审计与沙箱底座 + Python LangGraph 智
 ```text
 d:\ai运维/
 ├── .rule-anchor/                  # rule-anchor 治理锚点 (config/RULES/PLAN/ARCHITECTURE)
-├── .github/workflows/             # CI/CD 流水线 (ci-pipeline.yml)
+├── .github/workflows/             # CI/CD 流水线 (ci-pipeline.yml: Go/Python/Frontend/Compose/Zero-Emoji)
+├── docker-compose.yml             # 根目录一键编排 (go-core :50051 + py-brain :8888 + frontend :3000)
 ├── docs/screenshots/              # README 演示截图 (6 张核心界面)
 ├── proto/                         # 跨语言契约 (ops_service.proto)
 ├── go-core/                       # Go 1.22+ 安全守护进程与内核包
 │   ├── Dockerfile                 # 多阶段构建镜像 (ops-daemon :50051)
-│   ├── cmd/ops-daemon/main.go     # :50051 HTTP JSON 守护服务入口
+│   ├── cmd/ops-daemon/            # :50051 HTTP JSON 守护服务入口 (main.go, main_test.go)
 │   └── pkg/{guardrail,sandbox,sanitizer}/  # AST 审计、沙箱执行、会话级脱敏
 ├── py-brain/                      # Python 3.11+ 智能体推演与 Web 服务
 │   ├── Dockerfile                 # Python Web/Agent 运行镜像 (:8888)
@@ -34,6 +35,8 @@ d:\ai运维/
 │   ├── web/                       # Web API 服务 (server.py 托管 frontend/dist, copilot_engine.py)
 │   └── tests/                     # 自动化单测与全矩阵评测套件 (27 个测试文件)
 ├── frontend/                      # Vue 3 + Vite 6 + Element Plus + Pinia 前端
+│   ├── Dockerfile                 # 多阶段构建镜像 (Node 20 构建 -> Nginx 托管 :80)
+│   ├── nginx.conf                 # SPA 路由回退与 /api/ SSE 反向代理配置
 │   └── src/views/                 # 11 个视图 (4 大分组，详见下表)
 ├── k8s/
 │   ├── crd/                       # AIOpsRemediation CRD 与示例 CR
@@ -54,7 +57,7 @@ d:\ai运维/
 ```
 
 ## Module Responsibilities
-- **跨语言契约与 Go 内核 (`proto/`, `go-core/`)**：`proto/ops_service.proto` 为 `OpsSecurityService` 契约真相源（已对齐 `work_dir`、`blocked_by_audit`、`audit_reason`、`command_level`、`detected_commands` 与 `HealthCheck`）；`go-core/cmd/ops-daemon/main.go` 与 `py-brain/agent/client.py` 均通过 `:50051` HTTP JSON 映射 `POST /api/v1/execute`、`POST /api/v1/sanitize`、`POST /api/v1/desanitize`、`GET /healthz`。`pkg/guardrail` 基于 `mvdan.cc/sh/v3` 执行 Shell AST 审计；`pkg/sanitizer` 提供会话级可逆脱敏与还原（`SessionVault.lastAccess`/`ttl` 受 `vault.mu` 保护，性能单测通过 `race_enabled_test.go`/`race_disabled_test.go` 区分 `-race` 与非 race 预算）；`pkg/sandbox` 负责命令安全沙箱与 Dry-run 预演。
+- **跨语言契约与 Go 内核 (`proto/`, `go-core/`)**：`proto/ops_service.proto` 为 `OpsSecurityService` 契约真相源（已对齐 `work_dir`、`blocked_by_audit`、`audit_reason`、`command_level`、`detected_commands` 与 `HealthCheck`）；`go-core/cmd/ops-daemon/main.go`（`routes()` + 显式 `Write`/`Encode` 错误检查，附 `main_test.go` HTTP 契约单测）与 `py-brain/agent/client.py`（支持 `OPS_DAEMON_URL` 环境变量覆盖）均通过 `:50051` HTTP JSON 映射 `POST /api/v1/execute`、`POST /api/v1/sanitize`、`POST /api/v1/desanitize`、`GET /healthz`。`pkg/guardrail` 基于 `mvdan.cc/sh/v3` 执行 Shell AST 审计；`pkg/sanitizer` 提供会话级可逆脱敏与还原（`SessionVault.lastAccess`/`ttl` 受 `vault.mu` 保护，性能单测通过 `race_enabled_test.go`/`race_disabled_test.go` 区分 `-race` 与非 race 预算）；`pkg/sandbox` 负责命令安全沙箱与 Dry-run 预演。
 - **智能体核心与业务模块 (`py-brain/agent/`)**：`workflows/diagnostics.py` 编排 LangGraph 多 Agent 诊断状态机（含并行收集、仲裁、规划、审批门禁、回滚与两阶段自适应重规划）；`hosts/` 通过 Paramiko 管理真实 Linux 主机 SSH 接入与遥测；`auth/`、`terminal/`、`security/`、`approval/`、`logging/`、`services/` 分别承载 RBAC、受控终端、信用分画像、爆炸半径/双人会签/破窗、Drain 日志流与 DAG 微服务治理。
 - **知识检索、评测与微调 (`py-brain/{rag,benchmark,finetune}/`)**：`rag/runbook_retriever.py` 维护 `rag/data/runbooks.json` 并支持混合检索、手动增删改与 JSON/Markdown 批量导入；`benchmark/` 配合 `docker/chaos-scenarios/` 执行双轨断言评测；`finetune/` 支持 Alpaca/ShareGPT/OpenAI_JSONL 数据导出、CoT 安全权重蒸馏与离线受限解码推理。
 - **前端视图分组与静态托管 (`frontend/src/views/`、`py-brain/web/server.py`)**：
@@ -62,7 +65,7 @@ d:\ai运维/
   - 智能诊断：`copilot`（消费 `alertId`/`service`/`sop`/`q`，支持从工具卡与自愈卡跳转 `/runbooks?q=...`）、`workflow`
   - 知识演练：`runbooks`（消费 `q`/`sop`/`component` 筛选，直达 Copilot 与终端）、`chaos`
   - 安全执行：`approvals`（含 `blast_radius.level` 与 `affected_components` 空值保护，已通过 `vue-tsc` 与 Vite 生产构建验证）、`security`、`terminal`（消费 `route.query.cmd` 预填来自 SOP 的命令并提示确认）
-  - 旧版 `py-brain/web/static/` 已移除，`server.py` 统一托管 `frontend/dist`（含 `commonpath` 防穿越与 SPA fallback）。
+  - 旧版 `py-brain/web/static/` 已移除（提交 `1bc4eea`），`server.py` 通过 `_serve_spa()` 统一托管 `frontend/dist`（含 `mimetypes`、`commonpath` 防穿越、非 `/api/` SPA fallback 及未构建提示页）。
 - **云原生治理与混沌靶场 (`k8s/`, `docker/`, `prometheus/`)**：`k8s/operator/` 实现 `AIOpsRemediation` CRD 调和循环与防风暴/熔断/幂等保护；`k8s/federation/` 实现多集群法定人数防脑裂与金丝雀回切；`docker/chaos-scenarios/` 提供 5 大标准故障注入与验证脚本（支持 `OPSPILOT_CHAOS_MODE=local` 强制切换为确定性本地仿真模式，用于 CI 单测）。
 
 ## Constraints & Key Technical Decisions

@@ -343,7 +343,8 @@ def update_metric_history():
 
 # 单例组件
 retriever = RunbookRetriever()
-daemon_client = OpsDaemonClient(base_url="http://127.0.0.1:50051")
+OPS_DAEMON_URL = os.getenv("OPS_DAEMON_URL", "http://127.0.0.1:50051").rstrip("/")
+daemon_client = OpsDaemonClient(base_url=OPS_DAEMON_URL)
 
 try:
     from web.copilot_engine import CopilotEngine, CopilotToolRegistry
@@ -386,7 +387,7 @@ def get_system_status() -> Dict[str, Any]:
         "uptime_seconds": int(time.time()),
         "go_daemon": {
             "connected": go_daemon_ok,
-            "endpoint": "http://127.0.0.1:50051",
+            "endpoint": daemon_client.base_url,
             "ast_security": "ENABLED",
             "docker_sandbox": "ACTIVE",
         },

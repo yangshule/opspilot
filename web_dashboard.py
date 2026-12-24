@@ -87,15 +87,15 @@ class LiveObservabilityState:
             self.is_fault_injected = True
             self.active_fault_type = fault_type
             if fault_type == "pool_exhaustion":
-                self.last_action_message = "[🚨 混沌故障已注入] payment-service 数据库连接池打满 (3/3)，网关开始暴增 HTTP 504 错误！"
+                self.last_action_message = "[CHAOS  混沌故障已注入] payment-service 数据库连接池打满 (3/3)，网关开始暴增 HTTP 504 错误！"
             elif fault_type == "oom":
-                self.last_action_message = "[🚨 混沌故障已注入] auth-service 堆内存泄露突破 64MB 阈值，OOM-Killer 已触发！"
+                self.last_action_message = "[CHAOS  混沌故障已注入] auth-service 堆内存泄露突破 64MB 阈值，OOM-Killer 已触发！"
 
     def heal(self):
         with self.lock:
             self.is_fault_injected = False
             self.active_fault_type = None
-            self.last_action_message = "[🎉 AI Agent 自愈完成] 已通过 Go AST 安全沙箱下发连接池释放与热重载，指标全量恢复基线！"
+            self.last_action_message = "[OK  AI Agent 自愈完成] 已通过 Go AST 安全沙箱下发连接池释放与热重载，指标全量恢复基线！"
 
     def get_snapshot(self) -> Dict[str, Any]:
         with self.lock:
@@ -422,11 +422,11 @@ GRAFANA_HTML = """<!DOCTYPE html>
             <path d="M20 0C8.954 0 0 8.954 0 20s8.954 20 20 20 20-8.954 20-20S31.046 0 20 0z" fill="#F05A28"/>
             <path d="M14 18l6-6 6 6-6 6-6-6z" fill="#FFF"/>
         </svg>
-        <div class="nav-item active" title="Dashboards">📊</div>
-        <div class="nav-item" title="Explore">🔍</div>
-        <div class="nav-item" title="Alerting">🔔</div>
-        <div class="nav-item" title="Connections">🔌</div>
-        <div class="nav-item" title="Configuration">⚙️</div>
+        <div class="nav-item active" title="Dashboards">DB</div>
+        <div class="nav-item" title="Explore">EX</div>
+        <div class="nav-item" title="Alerting">AL</div>
+        <div class="nav-item" title="Connections">CN</div>
+        <div class="nav-item" title="Configuration">CF</div>
     </div>
 
     <!-- 主工作区 -->
@@ -442,8 +442,8 @@ GRAFANA_HTML = """<!DOCTYPE html>
             </div>
             <div class="nav-tools">
                 <div class="refresh-tag">● LIVE (2s)</div>
-                <div class="time-picker">🕒 Last 15 minutes</div>
-                <div class="time-picker">🤖 AI Agent: Online</div>
+                <div class="time-picker">[15m] Last 15 minutes</div>
+                <div class="time-picker">[AI] AI Agent: Online</div>
             </div>
         </div>
 
@@ -522,14 +522,14 @@ GRAFANA_HTML = """<!DOCTYPE html>
             <!-- 底部运维与自愈演练操作区 -->
             <div class="control-dock">
                 <div>
-                    <div class="dock-status">🎮 物理混沌故障注入与自愈演练操作台:</div>
+                    <div class="dock-status">[LAB] 物理混沌故障注入与自愈演练操作台:</div>
                     <div style="font-size: 11px; color: #8e8e9e; margin-top: 3px;">点击注入后，监控指标将实时恶化跃升为红告警；点击 AI 自愈可观察大盘秒级恢复全闭环。</div>
                 </div>
                 <div class="btn-group">
-                    <button class="btn btn-danger" onclick="injectFault('pool_exhaustion')">⚡ 注入: 连接池耗尽 (504)</button>
-                    <button class="btn btn-danger" onclick="injectFault('oom')">⚡ 注入: 内存泄露 OOM</button>
-                    <button class="btn btn-heal" onclick="healFault()">🤖 唤醒 AI Agent 执行多模态自愈</button>
-                    <button class="btn btn-reset" onclick="resetFault()">🔄 重置基线</button>
+                    <button class="btn btn-danger" onclick="injectFault('pool_exhaustion')">[INJECT] 注入: 连接池耗尽 (504)</button>
+                    <button class="btn btn-danger" onclick="injectFault('oom')">[INJECT] 注入: 内存泄露 OOM</button>
+                    <button class="btn btn-heal" onclick="healFault()">[AI] 唤醒 AI Agent 执行多模态自愈</button>
+                    <button class="btn btn-reset" onclick="resetFault()">[RESET] 重置基线</button>
                 </div>
             </div>
         </div>

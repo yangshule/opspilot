@@ -1,0 +1,35 @@
+services:
+  go-core:
+    build:
+      context: .
+      dockerfile: go-core/Dockerfile
+    image: opspilot-go-core:latest
+    restart: unless-stopped
+    ports:
+      - "50051:50051"
+
+  py-brain:
+    build:
+      context: .
+      dockerfile: py-brain/Dockerfile
+    image: opspilot-py-brain:latest
+    restart: unless-stopped
+    environment:
+      OPS_DAEMON_URL: http://go-core:50051
+      OPSPILOT_CHAOS_MODE: local
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "8888:8888"
+    depends_on:
+      - go-core
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: opspilot-frontend:latest
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - py-brain
