@@ -21,18 +21,18 @@ d:\ai运维/
 │   │   ├── {client,llm_client,models}.py
 │   │   ├── auth/                  # Module 16: JWT + 四级 RBAC 鉴权
 │   │   ├── terminal/              # Module 17: 受控交互终端会话与 AST 门禁
-│   │   ├── security/              # Module 18: 违规画像与 7 天半衰期信用分
+│   │   ├── security/              # Module 18: 违规画像、信用分与统一 Web 安全策略 (http_policy.py)
 │   │   ├── approval/              # Module 9/19: 爆炸半径、双人会签、破窗、审批网关
 │   │   ├── logging/               # Module 20: Drain 日志聚类与审计流
 │   │   ├── services/              # Module 21: 微服务 DAG 拓扑与生命周期治理
 │   │   ├── observability/         # Module 8/13: Prometheus/Loki/OTel 追踪与 Mock Hub
 │   │   ├── hosts/                 # Linux SSH 主机接入与遥测采集
 │   │   ├── tools/                 # Prometheus 与 Drain 日志分析工具
-│   │   └── workflows/             # LangGraph 诊断与主机巡检状态图
+│   │   └── workflows/             # LangGraph 诊断状态图 (diagnostics.py, state.py, *_nodes.py, host_inspector.py)
 │   ├── rag/                       # SOP 预案检索、手动维护与 JSON/MD 导入
 │   ├── benchmark/                 # 自动化基准评测 runner / evaluator / metrics
 │   ├── finetune/                  # 领域微调数据集生成、CoT 蒸馏与离线小模型引擎
-│   ├── web/                       # Web API 服务 (server.py 托管 frontend/dist, copilot_engine.py)
+│   ├── web/                       # 模块化 Web API (server.py 路由器, state.py, sandbox_ops.py, routes/*, copilot_engine.py)
 │   └── tests/                     # 自动化单测与全矩阵评测套件 (27 个测试文件)
 ├── frontend/                      # Vue 3 + Vite 6 + Element Plus + Pinia 前端
 │   ├── Dockerfile                 # 多阶段构建镜像 (Node 20 构建 -> Nginx 托管 :80)
@@ -76,3 +76,4 @@ d:\ai运维/
 - **自适应重规划与回滚红线**：所有自愈动作强制配对逆向回滚原语（Paired Rollback）；失败路径剪枝并严格限制最多两阶段重规划上限，回滚失败立即触发 P0 人工升级。
 - **可观测性与多集群防脑裂**：全链路基于 W3C TraceContext (`traceparent`) 与 `contextvars` 异步透传 Span，且标签全量脱敏；多集群切换依赖 Quorum 仲裁与单调递增 Fencing Token，避免跨区脑裂与双写。
 - **日志聚类算法**：采用 Drain 3.0 定深前缀树在线聚类（经验调优参数 `depth=4`、`st=0.5`），平衡叶子节点候选数与模板压缩比。
+- **安全与门禁状态（Phase 4 加固）**：`py-brain/agent/security/http_policy.py` 统一承载 `OPSPILOT_CORS_ORIGINS` 白名单 CORS（`apply_cors_headers`）与诊断文本正则脱敏（`sanitize_diagnostic_text`），全仓库零硬编码 `Access-Control-Allow-Origin: *` 与字面量 IP/口令替换；`web/` 与 `agent/workflows/` 全部业务文件均控制在 `<= 800` 行并由 `test_http_policy.py` 守卫。

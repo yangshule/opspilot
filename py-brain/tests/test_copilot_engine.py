@@ -199,10 +199,7 @@ def test_zero_emojis_compliance():
     """扫描所有修改文件确保 0 个 Emoji"""
     files_to_check = [
         PY_BRAIN_DIR / "web" / "copilot_engine.py",
-        PY_BRAIN_DIR / "web" / "server.py",
-        PY_BRAIN_DIR / "web" / "static" / "index.html",
-        PY_BRAIN_DIR / "web" / "static" / "app.js",
-        PY_BRAIN_DIR / "web" / "static" / "style.css",
+        *sorted((PY_BRAIN_DIR / "web").rglob("*.py")),
     ]
     emoji_pattern = re.compile(r"[\U00010000-\U0010ffff]", flags=re.UNICODE)
     for p in files_to_check:

@@ -25,3 +25,10 @@
 - [x] 补充 `go-core/cmd/ops-daemon/main_test.go` HTTP 契约单测，并显式检查 `w.Write` / `json.NewEncoder(w).Encode` 返回 `error`
 
 > Phase 2 验证基线（提交 `1bc4eea`）：`go test ./...` 通过、`py-brain` `270` tests 通过（`OPSPILOT_CHAOS_MODE=local`）、`frontend` `vue-tsc --noEmit && vite build` 通过（`7.90s`）、`.md` Zero-Emoji `0` 命中。
+> Phase 3 验证基线（提交 `a6806c0`）：全源码 Zero-Emoji `0` 命中、`go test -v ./cmd/ops-daemon/...` 与 `go test ./...` 全绿、`frontend` 构建通过（`6.98s`）、`docker-compose.yml` 与 `ci-pipeline.yml` YAML 校验通过、`test_chaos_scenarios` (6/6) 与 `test_web_server_phase1/phase2` 通过；GitHub Actions Run `51499120409` 双 Job 均已 `success`。
+
+## Phase 4: Code Quality & Security Hardening (Completed)
+- [x] 新增 `py-brain/agent/security/http_policy.py`（`OPSPILOT_CORS_ORIGINS` 白名单 CORS 与统一正则脱敏），移除 `server.py` 与 `agent/approval/web_server.py` 全部硬编码 `Access-Control-Allow-Origin: *` 及字面量脱敏替换
+- [x] 拆分 `py-brain/web/server.py`（2,278 行 -> `server.py` 精简路由器 + `state.py` + `sandbox_ops.py` + `routes/{observability,diagnosis,security_ops}.py`，单文件均 `<= 690` 行）
+- [x] 拆分 `py-brain/agent/workflows/diagnostics.py`（1,688 行 -> `state.py` + `{triage,planning,execution,replan}_nodes.py` + `diagnostics.py` 编排器，单文件均 `<= 430` 行）
+- [x] 新增 `py-brain/tests/test_http_policy.py` 固化 CORS/脱敏/无通配符/800 行上限单测，更新 `.rule-anchor/RULES.md` 与 `AGENTS.md`

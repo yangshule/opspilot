@@ -9,6 +9,9 @@
 - 严格遵守 Zero-Emoji 门禁：代码、注释、Markdown 与 Commit 禁止包含 Unicode Emoji（CI 门禁校验）。
 - 跨语言接口变更须先更新 `proto/ops_service.proto` 并同步双端契约；Go 代码显式检查 `error` 与 `context.Context`，Python 公开数据结构使用 `pydantic.BaseModel` 与完整类型注解。
 - 增删改模块或完成里程碑后，同步更新 `.rule-anchor/ARCHITECTURE.md` 与 `PLAN.md`，并运行对应 `go test` / `pytest` / `benchmark` 验证。
+- 单文件模块体量上限：业务代码文件（`py-brain/web/`、`py-brain/web/routes/`、`py-brain/agent/workflows/` 等）原则上不超过 800 行，新增路由或状态图节点必须按领域拆分至独立模块。
+- Web 层禁止硬编码 CORS 通配符：所有 HTTP/SSE 端点统一调用 `agent.security.http_policy.apply_cors_headers()`，通过 `OPSPILOT_CORS_ORIGINS` 环境变量配置白名单，禁止直接写 `Access-Control-Allow-Origin: *`。
+- 禁止硬编码字符串替换脱敏：诊断日志、SSE 推演样本与附件上下文必须统一调用 `agent.security.http_policy.sanitize_diagnostic_text()` 或 Go `pkg/sanitizer`，严禁使用字面量 `replace("10.x.x.x", ...)` 替代通用脱敏。
 <!-- /ANCHOR:RULES -->
 
 <!-- ANCHOR:NON-GOALS -->

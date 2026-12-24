@@ -131,12 +131,7 @@ def test_phase4_chaos_endpoints():
 
 def test_zero_emojis_compliance_phase4():
     """全量文件 0 Emoji 合规性扫描"""
-    files_to_check = [
-        PY_BRAIN_DIR / "web" / "server.py",
-        PY_BRAIN_DIR / "web" / "static" / "index.html",
-        PY_BRAIN_DIR / "web" / "static" / "app.js",
-        PY_BRAIN_DIR / "web" / "static" / "style.css",
-    ]
+    files_to_check = sorted((PY_BRAIN_DIR / "web").rglob("*.py"))
     emoji_pattern = re.compile(r"[\U00010000-\U0010ffff]", flags=re.UNICODE)
     for p in files_to_check:
         content = p.read_text(encoding="utf-8", errors="ignore")

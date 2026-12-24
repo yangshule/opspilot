@@ -13,7 +13,8 @@
 - [PROHIBITED] **严禁在宿主机直接执行破坏性命令**：严禁执行 `rm -rf`、`kill -9`、`reboot`、`iptables`、`fdisk` 等破坏性指令；状态变更命令必须经 `go-core/pkg/guardrail` AST 审计并在 `go-core/pkg/sandbox` 沙箱执行。
 - [PROHIBITED] **严禁绕过安全审计层**：Python 端严禁使用 `os.system()` 或裸 `subprocess.Popen` 执行未审计 Shell 命令。
 - [PROHIBITED] **拒绝无依据推断 (Evidence-Grounded)**：诊断结论必须引用真实指标（Metric）、日志片段（Log Snippet）或状态码，自愈方案必须附带配对回滚原语。
-- [PROHIBITED] **敏感信息严禁明文外传**：发往外部 LLM 或 Tracing 的日志/配置必须先经 `pkg/sanitizer` 或脱敏层清洗，屏蔽真实 IP、私钥与凭据。
+- [PROHIBITED] **敏感信息严禁明文外传**：发往外部 LLM 或 Tracing 的日志/配置必须先经 `pkg/sanitizer` 或 `agent.security.http_policy.sanitize_diagnostic_text()` 清洗，禁止硬编码字面量替换脱敏。
+- [PROHIBITED] **严禁硬编码 CORS 通配符与单体膨胀**：HTTP/SSE 端点统一使用 `apply_cors_headers()`（`OPSPILOT_CORS_ORIGINS` 白名单），禁止硬编码 `Access-Control-Allow-Origin: *`；Web 与工作流业务模块单文件上限 800 行。
 - [PROHIBITED] **严禁使用 Unicode Emoji (Zero-Emoji Gate)**：代码、注释、Markdown 与 Commit 均受 CI 门禁校验。
 
 ---
