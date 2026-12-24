@@ -1,23 +1,61 @@
 ﻿<template>
   <div class="approvals-container">
-    <div class="section-header">
+    <div class="section-header approvals-header">
       <div class="section-title">
         SRE 人机协同审批控制台 (Human-in-the-Loop Approval Center)
       </div>
+      <div class="approvals-header-actions">
+        <button type="button" class="el-button el-button--default el-button--small" @click="showWebhookGuide = !showWebhookGuide">
+          {{ showWebhookGuide ? '收起接入指南' : 'Webhook 接入指南' }}
+        </button>
+        <button type="button" class="el-button el-button--primary el-button--small" @click="showChangeModal = true">
+          + 发起生产变更单
+        </button>
+      </div>
     </div>
     <p class="section-desc">
-      对于大模型推导出的高危变更指令（如服务强杀、降级切流、主从切换），必须由值班 SRE 审核放行。系统具备 CAS 乐观并发锁、意图指纹校验与修改指令二次 AST 深度审查能力。
+      统一承接 Prometheus Alertmanager v4、ITSM/CI-CD 变更单、AI Copilot 提案、微服务治理与受控终端 RBAC 拦截工单。具备 CAS 乐观并发锁、意图指纹校验、配对回滚与出站回调能力。
     </p>
 
+    <div v-if="showWebhookGuide" class="webhook-guide-card el-card">
+      <div class="webhook-guide-title">生产环境外部接入端点（配置 OPSPILOT_WEBHOOK_SECRET 可开启 HMAC-SHA256 验签）</div>
+      <div class="webhook-guide-grid">
+        <div>
+          <div class="webhook-sub">Alertmanager v4 Webhook</div>
+          <pre class="webhook-code">POST /api/webhooks/alertmanager
+# firing 自动去重建单并匹配 Runbook，resolved 自动关单</pre>
+        </div>
+        <div>
+          <div class="webhook-sub">ITSM / CI-CD 变更单 Webhook</div>
+          <pre class="webhook-code">POST /api/webhooks/change_request
+# 必填 service_name / proposed_command / rollback_command</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="source-filter-bar el-card">
+      <span class="source-filter-label">来源筛选:</span>
+      <button
+        v-for="opt in sourceFilterOptions"
+        :key="opt.key"
+        type="button"
+        class="source-pill"
+        :class="{ active: sourceFilter === opt.key }"
+        @click="sourceFilter = opt.key"
+      >
+        {{ opt.label }}
+      </button>
+    </div>
+
     <!-- 工单列表 -->
-    <div v-if="tickets.length === 0" class="empty-card el-card">
-      <h3 style="color: #606266; font-size: 15px; font-weight: 600; margin: 0;">当前暂无挂起的高危审批工单</h3>
-      <p style="margin-top: 8px; font-size: 13px; color: #646a73;">低风险自愈动作已由系统全自主完成闭环，无需人工干预。</p>
+    <div v-if="filteredTickets.length === 0" class="empty-card el-card">
+      <h3 style="color: #606266; font-size: 15px; font-weight: 600; margin: 0;">当前筛选条件下暂无审批工单</h3>
+      <p style="margin-top: 8px; font-size: 13px; color: #646a73;">可点击右上角“发起生产变更单”，或接入 Alertmanager v4 Webhook。</p>
     </div>
 
     <div v-else class="tickets-list">
       <div 
-        v-for="t in tickets" 
+        v-for="t in filteredTickets" 
         :key="t.ticket_id" 
         class="ticket-card el-card"
         :class="t.status.toLowerCase()"
@@ -26,9 +64,15 @@
           <div>
             <div class="ticket-title">
               工单 #{{ t.ticket_id }} • 针对服务: <span class="code-badge">{{ t.service_name }}</span>
+              <span class="el-tag el-tag--small source-badge">{{ sourceLabel(t.source_type) }}</span>
+              <span class="el-tag el-tag--small" :class="t.environment === 'chaos_lab' ? 'el-tag--info' : 'el-tag--warning'">{{ t.environment || 'production' }}</span>
             </div>
             <div class="ticket-meta">
               触发事件: {{ t.alert_name }} | 关联故障号: <span class="code-badge">{{ t.incident_id || '-' }}</span> | 提交时间: {{ t.alert_trigger_time || t.created_at }}
+              <span v-if="t.external_id"> | 外部ID: <span class="code-badge">{{ t.external_id }}</span></span>
+              <span v-if="t.notification_deliveries && t.notification_deliveries.length" class="callback-pill" :class="t.notification_deliveries[t.notification_deliveries.length - 1].ok ? 'ok' : 'fail'">
+                回调: {{ t.notification_deliveries[t.notification_deliveries.length - 1].ok ? '已送达' : '失败' }}
+              </span>
             </div>
           </div>
           <div style="display: flex; gap: 8px; align-items: center;">
@@ -279,12 +323,14 @@
         </div>
       </div>
     </div>
+    <ChangeRequestModal :visible="showChangeModal" @close="showChangeModal = false" @created="refreshTickets" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
+import ChangeRequestModal from './ChangeRequestModal.vue';
 import { 
   getApprovals, 
   submitApprovalDecision, 
@@ -295,6 +341,37 @@ import {
 } from '@/api/ops';
 
 const tickets = ref<ApprovalTicket[]>([]);
+const showChangeModal = ref(false);
+const showWebhookGuide = ref(false);
+const sourceFilter = ref('all');
+
+const sourceLabelMap: Record<string, string> = {
+  alertmanager: 'Alertmanager',
+  itsm_change: 'ITSM 变更单',
+  copilot: 'Copilot 提案',
+  service_governance: '微服务治理',
+  terminal_rbac: '终端 RBAC 拦截',
+  linux_inspector: 'Linux 主机巡检',
+  workflow: '多智能体工作流',
+  demo: '演练示例',
+};
+
+const sourceFilterOptions = [
+  { key: 'all', label: '全部来源' },
+  { key: 'alertmanager', label: 'Alertmanager' },
+  { key: 'itsm_change', label: 'ITSM 变更单' },
+  { key: 'copilot', label: 'Copilot' },
+  { key: 'service_governance', label: '服务治理' },
+  { key: 'terminal_rbac', label: '终端拦截' },
+  { key: 'workflow', label: '工作流' },
+  { key: 'demo', label: '演练示例' },
+];
+
+const sourceLabel = (src?: string) => sourceLabelMap[src || 'workflow'] || (src || '工作流');
+const filteredTickets = computed(() => {
+  if (sourceFilter.value === 'all') return tickets.value;
+  return tickets.value.filter(t => (t.source_type || 'workflow') === sourceFilter.value);
+});
 
 // AST 修改弹窗状态
 const showModifyModal = ref(false);
@@ -544,6 +621,101 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.approvals-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.approvals-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.webhook-guide-card {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border: 1px dashed #b3d1ff;
+  background: #f8fbff;
+}
+
+.webhook-guide-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f2329;
+  margin-bottom: 8px;
+}
+
+.webhook-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.webhook-sub {
+  font-size: 11.5px;
+  color: #4e5969;
+  margin-bottom: 4px;
+}
+
+.webhook-code {
+  margin: 0;
+  padding: 8px 10px;
+  background: #1f2329;
+  color: #d4d4d4;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-family: var(--font-mono, monospace);
+  overflow-x: auto;
+}
+
+.source-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.source-filter-label {
+  font-size: 12px;
+  color: #646a73;
+  margin-right: 4px;
+}
+
+.source-pill {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
+  background: #ffffff;
+  color: #4e5969;
+  cursor: pointer;
+
+  &.active {
+    background: #005eeb;
+    border-color: #005eeb;
+    color: #ffffff;
+  }
+}
+
+.source-badge {
+  margin-left: 6px;
+}
+
+.callback-pill {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+
+  &.ok { background: rgba(103, 194, 58, 0.15); color: #67c23a; }
+  &.fail { background: rgba(245, 108, 108, 0.15); color: #f56c6c; }
+}
+
 .approvals-container {
   display: flex;
   flex-direction: column;

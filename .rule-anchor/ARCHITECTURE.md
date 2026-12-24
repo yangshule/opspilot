@@ -22,7 +22,7 @@ d:\ai运维/
 │   │   ├── auth/                  # Module 16: JWT + 四级 RBAC 鉴权
 │   │   ├── terminal/              # Module 17: 受控交互终端会话与 AST 门禁
 │   │   ├── security/              # Module 18: 违规画像、信用分与统一 Web 安全策略 (http_policy.py)
-│   │   ├── approval/              # Module 9/19: 爆炸半径、双人会签、破窗、审批网关
+│   │   ├── approval/              # Module 9/19: 爆炸半径、双人会签、破窗、审批网关与生产 Webhook 桥接 (production_bridge.py)
 │   │   ├── logging/               # Module 20: Drain 日志聚类与审计流
 │   │   ├── services/              # Module 21: 微服务 DAG 拓扑与生命周期治理
 │   │   ├── observability/         # Module 8/13: Prometheus/Loki/OTel 追踪与 Mock Hub
@@ -63,8 +63,8 @@ d:\ai运维/
 - **前端视图分组与静态托管 (`frontend/src/views/`、`py-brain/web/server.py`)**：
   - 观测感知：`dashboard`、`hosts`、`services`、`logs`（Drain 模板支持直达 `/runbooks?q=...` 与 `/copilot?service=...&q=...`）
   - 智能诊断：`copilot`（消费 `alertId`/`service`/`sop`/`q`，支持从工具卡与自愈卡跳转 `/runbooks?q=...`）、`workflow`
-  - 知识演练：`runbooks`（消费 `q`/`sop`/`component` 筛选，直达 Copilot 与终端）、`chaos`
-  - 安全执行：`approvals`（含 `blast_radius.level` 与 `affected_components` 空值保护，已通过 `vue-tsc` 与 Vite 生产构建验证）、`security`、`terminal`（消费 `route.query.cmd` 预填来自 SOP 的命令并提示确认）
+  - 知识演练：`runbooks`（消费 `q`/`sop`/`component` 筛选，直达 Copilot 与终端）、`chaos`（Linux VM 混沌实验室已重构为两行语义表单：`.vm-fields-grid` 等高参数网格 + `.vm-action-bar` 预设工具栏与 `activeIntensity` 激活态，已通过 `vue-tsc` 与 Vite 构建）
+  - 安全执行：`approvals`（含来源筛选、`ChangeRequestModal.vue` 生产变更单、Webhook 接入指南、来源/环境/回调徽章与 `blast_radius` 空值保护）、`security`、`terminal`（消费 `route.query.cmd` 预填来自 SOP 的命令并提示确认）
   - 旧版 `py-brain/web/static/` 已移除（提交 `1bc4eea`），`server.py` 通过 `_serve_spa()` 统一托管 `frontend/dist`（含 `mimetypes`、`commonpath` 防穿越、非 `/api/` SPA fallback 及未构建提示页）。
 - **云原生治理与混沌靶场 (`k8s/`, `docker/`, `prometheus/`)**：`k8s/operator/` 实现 `AIOpsRemediation` CRD 调和循环与防风暴/熔断/幂等保护；`k8s/federation/` 实现多集群法定人数防脑裂与金丝雀回切；`docker/chaos-scenarios/` 提供 5 大标准故障注入与验证脚本（支持 `OPSPILOT_CHAOS_MODE=local` 强制切换为确定性本地仿真模式，用于 CI 单测）。
 
@@ -76,4 +76,4 @@ d:\ai运维/
 - **自适应重规划与回滚红线**：所有自愈动作强制配对逆向回滚原语（Paired Rollback）；失败路径剪枝并严格限制最多两阶段重规划上限，回滚失败立即触发 P0 人工升级。
 - **可观测性与多集群防脑裂**：全链路基于 W3C TraceContext (`traceparent`) 与 `contextvars` 异步透传 Span，且标签全量脱敏；多集群切换依赖 Quorum 仲裁与单调递增 Fencing Token，避免跨区脑裂与双写。
 - **日志聚类算法**：采用 Drain 3.0 定深前缀树在线聚类（经验调优参数 `depth=4`、`st=0.5`），平衡叶子节点候选数与模板压缩比。
-- **安全与门禁状态（Phase 4 加固）**：`py-brain/agent/security/http_policy.py` 统一承载 `OPSPILOT_CORS_ORIGINS` 白名单 CORS（`apply_cors_headers`）与诊断文本正则脱敏（`sanitize_diagnostic_text`），全仓库零硬编码 `Access-Control-Allow-Origin: *` 与字面量 IP/口令替换；`web/` 与 `agent/workflows/` 全部业务文件均控制在 `<= 800` 行并由 `test_http_policy.py` 守卫。
+- **安全与门禁状态（Phase 4 基线 `8283b2d`）**：`py-brain/agent/security/http_policy.py` 统一承载 `OPSPILOT_CORS_ORIGINS` 白名单 CORS（`apply_cors_headers`）与诊断文本正则脱敏（`sanitize_diagnostic_text`），全仓库零硬编码 `Access-Control-Allow-Origin: *` 与字面量 IP/口令替换；拆分后 `web/server.py` `195` 行（路由均 `<= 687` 行）、`agent/workflows/diagnostics.py` `233` 行（节点均 `<= 427` 行），已由 `test_http_policy.py` 及 `275` 个 Python 单测验证通过。

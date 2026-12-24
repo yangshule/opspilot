@@ -46,6 +46,9 @@ def seed_demo_ticket():
             rollback_command="kubectl rollout undo deployment/trade-svc -n production && kubectl scale deployment/trade-svc --replicas=1",
             risk_level="CRITICAL",
             status=ApprovalStatus.PENDING,
+            source_type="demo",
+            source_ref="seed:run_web",
+            environment="chaos_lab",
             rationale="大模型 (DeepSeek) 判定 trade-svc 因堆内存泄露引发级联 5xx 雪崩，提议滚动重启并临时扩容至 3 副本以分担流量，需 SRE 人工审批放行。",
             attribution=DiagnosticAttribution(
                 primary_fault="trade-svc JVM 堆内存耗尽导致 5xx 错误率飙升",
@@ -62,10 +65,12 @@ def main():
     parser.add_argument("--port", type=int, default=8888, help="监听端口 (默认: 8888)")
     parser.add_argument("--host", type=str, default="0.0.0.0", help="监听地址 (默认: 0.0.0.0)")
     parser.add_argument("--no-browser", action="store_true", help="不自动拉起系统浏览器")
+    parser.add_argument("--demo", action="store_true", help="预置演练审批单 TICKET-DEMO-001 (生产默认关闭)")
     args = parser.parse_args()
 
-    # 预置示例审批单
-    seed_demo_ticket()
+    # 仅在显式开启演练模式 (--demo 或 OPSPILOT_DEMO_SEED=1) 时预置示例工单
+    if args.demo or os.getenv("OPSPILOT_DEMO_SEED", "").strip() in ("1", "true", "yes"):
+        seed_demo_ticket()
 
     # 检查大模型配置
     ops_llm_client.reload_config()

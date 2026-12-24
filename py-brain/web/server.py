@@ -55,9 +55,9 @@ from web.state import (  # noqa: F401  (向后兼容导出)
     UserProfile,
 )
 from web.sandbox_ops import validate_command_safety  # noqa: F401
-from web.routes import observability, diagnosis, security_ops
+from web.routes import observability, diagnosis, security_ops, webhooks
 
-ROUTE_MODULES = (observability, diagnosis, security_ops)
+ROUTE_MODULES = (observability, diagnosis, security_ops, webhooks)
 
 
 class OpsWorkbenchRequestHandler(BaseHTTPRequestHandler):
@@ -161,6 +161,7 @@ class OpsWorkbenchRequestHandler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         content_length = int(self.headers.get("Content-Length", 0))
         post_data = self.rfile.read(content_length) if content_length > 0 else b"{}"
+        self._last_raw_body = post_data
         try:
             body = json.loads(post_data.decode("utf-8")) if post_data else {}
         except Exception:
@@ -173,6 +174,9 @@ class OpsWorkbenchRequestHandler(BaseHTTPRequestHandler):
 
 def run_web_server(port: int = 8888, host: str = "0.0.0.0") -> ThreadingHTTPServer:
     """启动多线程 Web 服务器"""
+    if os.getenv("OPSPILOT_APPROVAL_PERSIST", "").strip() in ("1", "true", "yes"):
+        from agent.approval.production_bridge import load_tickets_snapshot, DEFAULT_PERSIST_PATH
+        load_tickets_snapshot(os.getenv("OPSPILOT_APPROVAL_DATA_PATH", DEFAULT_PERSIST_PATH))
     server = ThreadingHTTPServer((host, port), OpsWorkbenchRequestHandler)
     actual_port = server.server_address[1]
     server.actual_port = actual_port

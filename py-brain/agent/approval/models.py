@@ -133,6 +133,14 @@ class ApprovalTicket(BaseModel):
     signatures: List[Dict[str, Any]] = Field(default_factory=list, description="多阶段双人复核数字签名记录")
     break_glass_info: Optional[Dict[str, Any]] = Field(default=None, description="P0 紧急破窗协议触发元数据")
 
+    # 6. 生产级来源溯源、环境隔离与出站回调投递记录
+    source_type: str = Field(default="workflow", description="工单来源: alertmanager/itsm_change/copilot/service_governance/terminal_rbac/linux_inspector/workflow/demo")
+    source_ref: str = Field(default="", description="来源链接或引证标识 (如 Prometheus generatorURL 或 ITSM 工单号)")
+    external_id: str = Field(default="", description="外部幂等主键 (如 Alertmanager fingerprint 或 CR ID)")
+    environment: str = Field(default="production", description="目标环境: production/staging/chaos_lab")
+    callback_url: Optional[str] = Field(default=None, description="审批状态变更后的出站回调 Webhook 地址")
+    notification_deliveries: List[Dict[str, Any]] = Field(default_factory=list, description="出站通知/回调投递审计记录")
+
     def model_post_init(self, __context: Any) -> None:
         if not self.action_hash:
             self.action_hash = calculate_action_hash(self.target_host, self.proposed_command)

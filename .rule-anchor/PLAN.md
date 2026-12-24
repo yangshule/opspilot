@@ -32,3 +32,11 @@
 - [x] 拆分 `py-brain/web/server.py`（2,278 行 -> `server.py` 精简路由器 + `state.py` + `sandbox_ops.py` + `routes/{observability,diagnosis,security_ops}.py`，单文件均 `<= 690` 行）
 - [x] 拆分 `py-brain/agent/workflows/diagnostics.py`（1,688 行 -> `state.py` + `{triage,planning,execution,replan}_nodes.py` + `diagnostics.py` 编排器，单文件均 `<= 430` 行）
 - [x] 新增 `py-brain/tests/test_http_policy.py` 固化 CORS/脱敏/无通配符/800 行上限单测，更新 `.rule-anchor/RULES.md` 与 `AGENTS.md`
+
+> Phase 4 验证基线（提交 `8283b2d`）：`py-brain` `275` tests 全部通过（`215.593s`），`test_http_policy` (5/5)、`test_chaos_dashboard_phase4`、`test_copilot_engine`、`test_web_server_phase1/phase2` 全绿，`go test ./...` 全绿，全源码 Zero-Emoji `0` 命中，`web/` 与 `agent/workflows/` 全部单文件 `<= 687` 行；GitHub Actions Run `51504685634` 执行中（`Code Quality & AST Security Gate` `in_progress`）。
+
+## Phase 5: Production Approval Center & Chaos Lab Polish (Completed)
+- [x] 新增 `py-brain/agent/approval/production_bridge.py` 与 `py-brain/web/routes/webhooks.py`：接入 Prometheus Alertmanager v4（`firing` 去重建单匹配 SOP、`resolved` 自动关单）、ITSM/CI-CD 变更单（强制配对回滚与 AST 校验）、`OPSPILOT_WEBHOOK_SECRET` HMAC-SHA256 验签、飞书/钉钉/Slack/Generic 出站回调与 `OPSPILOT_APPROVAL_PERSIST=1` 快照持久化
+- [x] 全来源标注 `source_type` / `environment` / `source_ref` / `external_id`；`run_web.py` 默认不再预置演示工单（须显式传 `--demo` 或 `OPSPILOT_DEMO_SEED=1`）；Copilot 与服务治理支持提交生产审批单
+- [x] 升级 `frontend/src/views/approvals/`（来源筛选、来源/环境/回调徽章、`ChangeRequestModal.vue`、Webhook 接入指南）并完成 `chaos/index.vue` Linux VM 实验室两行语义表单排版重构
+- [x] 新增 `py-brain/tests/test_production_approval_bridge.py` 覆盖 Alertmanager/CR/HMAC/出站格式化/持久化单测

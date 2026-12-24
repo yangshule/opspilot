@@ -248,6 +248,7 @@ def run_linux_diagnostic_stream(
             alert_name=f"HostDiag:{assess['severity']}", proposed_command=cmd,
             rollback_command=plan_info["rollback_command"], target_host=host.host_id,
             risk_level=plan_info["risk_level"], status=ApprovalStatus.PENDING,
+            source_type="linux_inspector", source_ref=f"host:{host.host_id}", environment="production",
             rationale=rca_text, attribution=DiagnosticAttribution(component=service_label, root_cause=rca_text),
         )
         approval_manager.create_or_dedup_ticket(new_ticket)

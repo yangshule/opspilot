@@ -80,6 +80,19 @@ export interface ApprovalTicket {
     reason: string;
     timestamp: string;
   };
+  source_type?: string;
+  source_ref?: string;
+  external_id?: string;
+  environment?: string;
+  callback_url?: string | null;
+  notification_deliveries?: Array<{
+    event_type: string;
+    target: string;
+    timestamp: string;
+    ok?: boolean;
+    status_code?: number;
+    error?: string;
+  }>;
 }
 
 export interface ChaosScenario {
@@ -148,7 +161,24 @@ export const sendCopilotMessage = (payload: string | { message: string; attachme
   return apiClient.post('/copilot/chat', payload);
 };
 export const uploadCopilotFile = (payload: { filename: string; content: string }): Promise<any> => apiClient.post('/copilot/upload', payload);
-export const executeCopilotAction = (command: string, service: string): Promise<any> => apiClient.post('/copilot/execute_action', { command, service });
+export const executeCopilotAction = (
+  command: string,
+  service: string,
+  options?: { submit_for_approval?: boolean; rollback_command?: string; description?: string; environment?: string }
+): Promise<any> => apiClient.post('/copilot/execute_action', { command, service, ...(options || {}) });
+export const submitChangeRequest = (payload: {
+  service_name: string;
+  environment?: string;
+  risk_level?: string;
+  title?: string;
+  change_id?: string;
+  proposed_command: string;
+  rollback_command: string;
+  target_host?: string;
+  callback_url?: string;
+  rationale?: string;
+  requester?: string;
+}): Promise<any> => apiClient.post('/webhooks/change_request', payload);
 export const resetCopilot = (): Promise<any> => apiClient.post('/copilot/reset');
 
 // Module 16: 用户鉴权与 RBAC

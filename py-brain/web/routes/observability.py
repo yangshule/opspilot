@@ -202,6 +202,45 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
         if not service_name:
             return handler._send_json(400, {"success": False, "error": "目标微服务名称 (service) 不能为空"})
 
+        if bool(body.get("require_approval")) and action in ("restart", "scale", "isolate"):
+            if action == "restart":
+                cmd = f"docker restart {service_name}"
+                rb_cmd = f"docker start {service_name}"
+            elif action == "scale":
+                replicas = int(body.get("replicas", 2))
+                cmd = f"kubectl scale deployment/{service_name} --replicas={replicas}"
+                rb_cmd = f"kubectl scale deployment/{service_name} --replicas=1"
+            else:
+                cmd = f"kubectl patch svc {service_name} -p '{{\"spec\":{{\"selector\":{{\"isolated\":\"true\"}}}}}}'"
+                rb_cmd = f"kubectl patch svc {service_name} -p '{{\"spec\":{{\"selector\":{{\"isolated\":\"false\"}}}}}}'"
+            ticket_id = f"TKT-SVC-{uuid.uuid4().hex[:6].upper()}"
+            blast = BlastRadiusCalculator.calculate(service_name, cmd).model_dump()
+            ticket = ApprovalTicket(
+                ticket_id=ticket_id,
+                incident_id=f"inc-svc-{uuid.uuid4().hex[:6]}",
+                service_name=service_name,
+                alert_name=f"ServiceGovernance:{action}",
+                severity="P2",
+                proposed_command=cmd,
+                rollback_command=rb_cmd,
+                action_description=f"微服务治理动作申请: {action} ({service_name})",
+                root_cause_summary=f"来自微服务治理控制台的 {action} 变更申请",
+                blast_radius=blast,
+                risk_level=str(blast.get("level") or "HIGH"),
+                source_type="service_governance",
+                source_ref=f"services:{service_name}",
+                external_id=ticket_id,
+                environment=str(body.get("environment") or "production"),
+                status=ApprovalStatus.PENDING,
+            )
+            res_ticket, _ = approval_manager.create_or_dedup_ticket(ticket)
+            return handler._send_json(201, {
+                "success": True,
+                "queued_for_approval": True,
+                "ticket_id": res_ticket.ticket_id,
+                "message": f"服务治理操作已转入审批中心: #{res_ticket.ticket_id}",
+            })
+
         if action == "restart":
             mode = body.get("mode", "graceful")
             res = service_governance_engine.restart_service(service_name, mode=mode)

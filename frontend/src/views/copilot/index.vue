@@ -73,10 +73,17 @@
           <div class="remediation-card-actions">
             <button 
               class="el-button el-button--primary el-button--small" 
+              :disabled="m.remediation_card.executed || m.remediation_card.queuedTicketId" 
+              @click="handleSubmitApproval(m.remediation_card)"
+            >
+              <span>{{ m.remediation_card.queuedTicketId ? `已提交 #${m.remediation_card.queuedTicketId}` : '提交生产审批单' }}</span>
+            </button>
+            <button 
+              class="el-button el-button--default el-button--small" 
               :disabled="m.remediation_card.executed" 
               @click="handleExecAction(m.remediation_card)"
             >
-              <span>{{ m.remediation_card.executed ? '沙箱执行完成' : '受控沙箱执行' }}</span>
+              <span>{{ m.remediation_card.executed ? '沙箱执行完成' : '沙箱预演执行' }}</span>
             </button>
             <button class="el-button el-button--default el-button--small" @click="linkToRunbooks(m.remediation_card.service || '')">
               <span>查看 SOP 预案</span>
@@ -373,6 +380,23 @@ const sendMessage = async () => {
 const sendQuickPrompt = (prompt: string) => {
   inputMessage.value = prompt;
   sendMessage();
+};
+
+const handleSubmitApproval = async (card: any) => {
+  try {
+    const res = await executeCopilotAction(card.command, card.service, {
+      submit_for_approval: true,
+      rollback_command: card.rollback_command,
+      description: card.description,
+      environment: 'production',
+    });
+    if (res?.success && res.ticket_id) {
+      card.queuedTicketId = res.ticket_id;
+      ElMessage.success(`已提交生产审批工单 #${res.ticket_id}，请前往审批中心放行`);
+    }
+  } catch (e: any) {
+    ElMessage.error(e?.response?.data?.error || '提交审批单失败');
+  }
 };
 
 const handleExecAction = async (card: any) => {

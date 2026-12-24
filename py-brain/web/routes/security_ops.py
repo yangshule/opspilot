@@ -72,6 +72,7 @@ from web.sandbox_ops import (
     _dispatch_sandbox_command,
     _sync_alert_status_on_approval,
 )
+from agent.approval.production_bridge import dispatch_approval_callback
 from agent.security.http_policy import apply_cors_headers
 
 
@@ -234,6 +235,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
 
             # 回滚后全景同步告警状态
             _sync_alert_status_on_approval(ticket, "HEALED", f"[已逆向回滚]: {ticket.rollback_command}")
+            dispatch_approval_callback("ROLLBACK_EXECUTED", ticket)
 
             return handler._send_json(200, {
                 "success": True,
@@ -270,6 +272,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
 
                 # 关联告警闭环自愈 (全景多维联动同步)
                 _sync_alert_status_on_approval(updated_ticket, "HEALED", cmd_to_exec)
+                dispatch_approval_callback("MODIFIED_AND_EXECUTED", updated_ticket)
 
                 return handler._send_json(200, {
                     "success": True,
@@ -296,6 +299,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
 
                 # 关联告警闭环自愈 (全景多维联动同步)
                 _sync_alert_status_on_approval(updated_ticket, "HEALED", cmd_to_exec)
+                dispatch_approval_callback("APPROVED_AND_EXECUTED", updated_ticket)
 
                 return handler._send_json(200, {
                     "success": True,
@@ -316,6 +320,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
 
                 # 关联告警驳回抑制 (全景多维联动同步)
                 _sync_alert_status_on_approval(updated_ticket, "FILTERED_FALSE_ALARM")
+                dispatch_approval_callback("REJECTED", updated_ticket)
 
                 return handler._send_json(200, {
                     "success": True,
@@ -548,6 +553,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
                 ticket.status = ApprovalStatus.COMPLETED
                 TICKET_EXECUTIONS[ticket_id] = exec_res
                 _sync_alert_status_on_approval(ticket, "HEALED", ticket.proposed_command)
+                dispatch_approval_callback("TWO_PERSON_APPROVED", ticket)
 
             return handler._send_json(200, {
                 "success": True,
@@ -602,6 +608,7 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
                 "sandbox_env": "break-glass-emergency-runner",
             }
             _sync_alert_status_on_approval(ticket, "HEALED", ticket.proposed_command)
+            dispatch_approval_callback("BREAK_GLASS_EXECUTED", ticket)
             return handler._send_json(200, {
                 "success": True,
                 "ticket": ticket.model_dump(),

@@ -3,6 +3,7 @@
 .env.local
 .env.*.local
 py-brain/agent/hosts/data/hosts.json
+py-brain/agent/approval/data/
 
 # Third-party runtime & large binaries
 grafana-10.2.0/

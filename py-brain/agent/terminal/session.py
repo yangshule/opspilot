@@ -285,6 +285,9 @@ class TerminalManager:
                     proposed_command=cmd,
                     rollback_command=f"# Rollback for manual command: {cmd}",
                     target_host=request.target_host or "sandbox-container-01",
+                    source_type="terminal_rbac",
+                    source_ref=f"terminal:{request.active_username or 'sre'}",
+                    environment="production" if request.target_host and "sandbox" not in request.target_host else "chaos_lab",
                     status=ApprovalStatus.PENDING,
                 )
                 approval_manager.create_ticket(new_ticket)

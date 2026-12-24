@@ -266,6 +266,43 @@ def handle_post(handler, path: str, body: Dict[str, Any]) -> bool:
                 "level": safety["level"],
             })
 
+        # 生产环境或显式勾选时，提交为审批工单而不直接执行
+        require_approval = bool(body.get("submit_for_approval")) or (
+            os.getenv("OPSPILOT_REQUIRE_APPROVAL_FOR_MUTATIONS", "").strip() in ("1", "true", "yes")
+        )
+        if require_approval:
+            rollback_cmd = str(body.get("rollback_command") or "").strip() or f"# Rollback for: {command}"
+            description = sanitize_diagnostic_text(str(body.get("description") or f"Copilot 自愈建议: {service_name}"))
+            ticket_id = f"TKT-CP-{uuid.uuid4().hex[:6].upper()}"
+            blast = BlastRadiusCalculator.calculate(service_name, command).model_dump()
+            ticket = ApprovalTicket(
+                ticket_id=ticket_id,
+                incident_id=f"inc-copilot-{uuid.uuid4().hex[:6]}",
+                service_name=service_name,
+                alert_name="CopilotRemediationProposal",
+                severity="P1" if blast.get("level") in ("HIGH", "CRITICAL") else "P2",
+                proposed_command=command,
+                rollback_command=rollback_cmd,
+                action_description=description,
+                root_cause_summary=description,
+                attribution=DiagnosticAttribution(component=service_name, root_cause=description),
+                blast_radius=blast,
+                risk_level=str(blast.get("level") or safety.get("level") or "HIGH"),
+                source_type="copilot",
+                source_ref=f"copilot:{service_name}",
+                external_id=ticket_id,
+                environment=str(body.get("environment") or "production"),
+                status=ApprovalStatus.PENDING,
+            )
+            res_ticket, _ = approval_manager.create_or_dedup_ticket(ticket)
+            return handler._send_json(201, {
+                "success": True,
+                "queued_for_approval": True,
+                "ticket_id": res_ticket.ticket_id,
+                "ticket": res_ticket.to_dict(),
+                "message": f"已提交生产审批工单 #{res_ticket.ticket_id}，等待人机协同审批中心放行。",
+            })
+
         # 沙箱调度执行
         exec_res = _dispatch_sandbox_command(command, is_rollback=False, service_name=service_name)
 

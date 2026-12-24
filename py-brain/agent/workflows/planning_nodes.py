@@ -349,6 +349,9 @@ class PlanningNodesMixin:
                     risk_level="CRITICAL" if (plan and plan.risk_level == "CRITICAL") else "Level 3 (状态变更)",
                     rollback_command=plan.actions[0].rollback_command if (plan and plan.actions) else None,
                     risk_assessment=plan.risk_assessment if plan else "需人工确认",
+                    source_type="workflow",
+                    source_ref=f"workflow:{event.incident_id if event else 'unknown'}",
+                    environment="production",
                 )
                 if (plan and plan.plan_phase >= 2) or (plan and plan.risk_level == "CRITICAL"):
                     ticket.evidence_logs.append("【一阶段失败证据链】一阶段低风险动作未能恢复异常，二阶段方案风险等级跃迁至 CRITICAL，触发 SRE 门禁审批")
